@@ -1,0 +1,17 @@
+{
+  "name": "alpha-website",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "upsilon.js": "^1.4.2"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}
