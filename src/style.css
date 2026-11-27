@@ -413,6 +413,8 @@ code {
 
 .feature-table .feature-details td {
   padding: 4px 12px 20px 30px;
+  font-weight: 400;
+  white-space: normal;
 }
 
 /* The separator goes under the details when they are shown. */
