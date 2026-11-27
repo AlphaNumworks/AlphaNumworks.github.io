@@ -35,6 +35,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -92,6 +93,24 @@ code {
 
 .site-header {
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+/* Home page: the header stays hidden over the full-screen hero and slides in
+   once the visitor scrolls down (see src/home.js). */
+.site-header--autohide {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  transition: transform 0.25s ease;
+}
+
+.js .site-header--autohide:not(.is-visible) {
+  transform: translateY(-100%);
+}
+
+.features {
+  scroll-margin-top: 64px;
 }
 
 .site-header .container {
@@ -187,8 +206,60 @@ code {
 /* ---------- Hero ---------- */
 
 .hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
   text-align: center;
-  padding: 96px 0 80px;
+  padding: 48px 0 72px;
+}
+
+.scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  color: var(--muted);
+  padding: 6px;
+  border-radius: 50%;
+  animation: cue 2.4s ease-in-out infinite;
+}
+
+.scroll-cue:hover {
+  color: var(--accent-strong);
+}
+
+@keyframes cue {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 6px; }
+}
+
+/* Sections fade in as they scroll into view (only when JS runs). */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.js .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .scroll-cue {
+    animation: none;
+  }
+
+  .site-header--autohide,
+  .js .reveal {
+    transition: none;
+  }
 }
 
 .hero-logo {

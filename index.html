@@ -10,9 +10,11 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/style.css" />
+    <!-- Set before first paint, so the auto-hidden header never flashes. -->
+    <script>document.documentElement.classList.add('js')</script>
   </head>
   <body>
-    <header class="site-header">
+    <header class="site-header site-header--autohide" id="site-header">
       <div class="container">
         <a class="brand" href="/">
           <img src="/img/alpha-logo.png" alt="" />
@@ -42,12 +44,17 @@
             <a class="btn btn-secondary" href="https://github.com/AlphaNumworks/Alpha" target="_blank" rel="noopener">View on GitHub</a>
           </div>
         </div>
+        <a class="scroll-cue" href="#features" aria-label="See what Alpha brings">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
       </section>
 
-      <section class="features">
+      <section class="features" id="features">
         <div class="container">
           <!-- TODO: replace placeholder copy and images with real features. -->
-          <article class="feature">
+          <article class="feature reveal">
             <div>
               <span class="feature-kicker">Python</span>
               <h2>Improved Python modules</h2>
@@ -61,7 +68,7 @@
             </div>
           </article>
 
-          <article class="feature">
+          <article class="feature reveal">
             <div>
               <span class="feature-kicker">Sprites</span>
               <h2>A built-in sprite editor</h2>
@@ -75,7 +82,7 @@
             </div>
           </article>
 
-          <article class="feature">
+          <article class="feature reveal">
             <div>
               <span class="feature-kicker">Drawing API</span>
               <h2>Draw sprites from Python</h2>
@@ -91,7 +98,7 @@
         </div>
       </section>
 
-      <section class="cta">
+      <section class="cta reveal">
         <div class="container">
           <h2>Ready to try Alpha?</h2>
           <p>Install it from your browser in a couple of minutes.</p>
@@ -109,5 +116,6 @@
         </nav>
       </div>
     </footer>
+    <script type="module" src="/src/home.js"></script>
   </body>
 </html>
