@@ -109,10 +109,6 @@ code {
   transform: translateY(-100%);
 }
 
-.features {
-  scroll-margin-top: 64px;
-}
-
 .site-header .container {
   display: flex;
   align-items: center;
@@ -307,55 +303,75 @@ code {
 /* ---------- Features ---------- */
 
 .features {
-  padding: 32px 0 64px;
+  padding: 72px 0;
+  scroll-margin-top: 64px;
 }
 
-.feature {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 64px;
-  padding: 56px 0;
+.features h2 {
+  font-size: 1.8rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 20px;
 }
 
-.feature + .feature {
-  border-top: 1px solid var(--border);
+.table-wrap {
+  overflow-x: auto;
 }
 
-.feature:nth-child(even) .feature-media {
-  order: -1;
+.feature-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
 }
 
-.feature-kicker {
-  display: inline-block;
+.feature-table th {
+  text-align: left;
   font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent-strong);
-  margin-bottom: 8px;
-}
-
-.feature h2 {
-  font-size: 1.8rem;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  margin: 0 0 16px;
-}
-
-.feature p {
+  letter-spacing: 0.04em;
   color: var(--muted);
-  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
 }
 
-.feature-media img {
-  width: 100%;
-  max-width: 360px;
-  margin: 0 auto;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border-radius: 16px;
-  border: 1px solid var(--border);
+.feature-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.feature-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.feature-table td:nth-child(2) {
+  color: var(--muted);
+}
+
+.feature-table td:nth-child(3),
+.feature-table td:nth-child(4) {
+  white-space: nowrap;
+}
+
+.status-done {
+  color: var(--accent-strong);
+}
+
+.status-progress {
+  color: var(--warning);
+}
+
+.status-testing {
+  color: #2f6fd6;
+}
+
+.status-todo {
+  color: var(--muted);
+}
+
+.feature-table .nobody {
+  color: #9aa1ab;
 }
 
 /* ---------- CTA band ---------- */
@@ -413,16 +429,6 @@ code {
 @media (max-width: 760px) {
   .hero {
     padding: 64px 0 48px;
-  }
-
-  .feature {
-    grid-template-columns: 1fr;
-    gap: 28px;
-    padding: 40px 0;
-  }
-
-  .feature:nth-child(even) .feature-media {
-    order: 0;
   }
 
   .nav {
