@@ -21,6 +21,7 @@ Omega files (`epsilon.onboarding.A.bin`, `epsilon.A.n0110.bin`, binpacks, `.dfu`
 ## Structure
 
 - `index.html` — home page
+- `releases/index.html` — release notes (from `content/releases/`)
 - `install/index.html` — web installer (WebDFU, via [upsilon.js](https://github.com/UpsilonNumworks/upsilon.js))
 - `src/firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files
 - `public/binaries/` — official builds served by the site (empty for now)
@@ -47,6 +48,29 @@ not unfold.
 `npm run dev` reloads the page when a file changes. The build fails with a
 clear message if a file has a missing field, an unknown status or a bad handle.
 
+## Writing release notes
+
+The releases page (`/releases/`) is generated from `content/releases/*.md`,
+one file per release, shown newest first (by date, then version). Each release
+has its own link (`/releases/#v0.3.0`).
+
+```md
+---
+version: 0.3.0
+date: 2026-11-23
+title: Sprites preview      # optional
+link: https://github.com/AlphaNumworks/Alpha/releases/tag/0.3.0   # optional
+---
+
+- [ADD] Something new.
+- [CHG] Something that works differently.
+- [FIX] Something that was broken.
+```
+
+List items starting with `[ADD]`, `[CHG]` or `[FIX]` get a colored label. The
+rest is Markdown, with the same code highlighting as the features.
+With a `link`, the version number links to it (for example the GitHub release).
+
 ## Publishing official builds
 
 Put the files in `public/binaries/` with a `manifest.json`:
@@ -64,7 +88,7 @@ Put the files in `public/binaries/` with a `manifest.json`:
 ```
 
 Each file can have a `<file>.sha256` next to it; it is checked when present.
-When `manifest.json` exists, the installer offers "Latest Alpha" by default.
+When `manifest.json` exists, the installer's "Install slot A / B" buttons use these builds.
 
 ## Deployment
 

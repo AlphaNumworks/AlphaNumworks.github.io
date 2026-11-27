@@ -439,28 +439,29 @@ code {
   font-size: 0.95rem;
 }
 
-.feature-about p {
+/* Rendered Markdown (feature details, release notes). */
+.prose p {
   margin: 0 0 10px;
 }
 
-.feature-about > :last-child {
+.prose > :last-child {
   margin-bottom: 0;
 }
 
-.feature-about h2,
-.feature-about h3 {
+.prose h2,
+.prose h3 {
   color: var(--text);
   font-size: 1rem;
   margin: 18px 0 8px;
 }
 
-.feature-about ul,
-.feature-about ol {
+.prose ul,
+.prose ol {
   margin: 0 0 10px;
   padding-left: 22px;
 }
 
-.feature-about pre {
+.prose pre {
   margin: 0 0 12px;
   padding: 12px 14px;
   background: var(--surface);
@@ -470,8 +471,8 @@ code {
   line-height: 1.5;
 }
 
-.feature-about pre code,
-.feature-about pre code.hljs {
+.prose pre code,
+.prose pre code.hljs {
   display: block;
   background: none;
   border: none;
