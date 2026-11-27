@@ -29,7 +29,10 @@
 
     <main class="container installer">
       <h1>Install Alpha</h1>
-      <p class="lead">Flash Alpha on your NumWorks N0100 or N0110 directly from your browser.</p>
+      <p class="lead">
+        Flash Alpha on your NumWorks N0100 or N0110 from your browser.
+        Back up your Python scripts first: installing may erase them.
+      </p>
 
       <div id="unsupported" class="notice notice-error" hidden>
         <strong>Your browser can't talk to the calculator.</strong>
@@ -37,16 +40,18 @@
         Chrome, Edge, Opera or Brave.
       </div>
 
-      <div class="notice notice-warning">
-        <strong>Back up your Python scripts first.</strong>
-        Installing a firmware may erase the files stored on your calculator.
-      </div>
+      <section class="panel">
+        <h2 class="panel-title" id="panel-title">Connect your calculator to install Alpha.</h2>
+        <p class="panel-info" id="device-text">No calculator connected.</p>
+        <p class="panel-info" id="auto-hint" hidden></p>
 
-      <ol class="steps">
-        <!-- Step 1 -->
-        <li class="step">
-          <h2><span class="step-num">1</span>Connect your calculator</h2>
-          <p class="step-text">Put the calculator in the right mode for what is installed on it:</p>
+        <button class="btn btn-outline btn-block" id="btn-connect" type="button">Connect</button>
+        <div class="button-grid" id="auto-actions"></div>
+        <div class="progress" id="auto-progress" hidden><div class="progress-bar" id="auto-progress-bar"></div></div>
+        <div id="auto-status" class="status" role="status" aria-live="polite" hidden></div>
+
+        <details class="fold">
+          <summary>How to connect your calculator</summary>
           <div class="howto">
             <details name="howto" open>
               <summary>N0110 with the Alpha or Upsilon bootloader</summary>
@@ -77,79 +82,40 @@
               </ol>
             </details>
           </div>
-          <p class="step-text">
-            Then press <em>Connect</em> and select <em>NumWorks Calculator</em> in the browser prompt.
+          <p class="fold-text">
+            Then press <em>Connect</em> and select <em>NumWorks Calculator</em>.
             Don't use <kbd>6</kbd>&nbsp;+&nbsp;<kbd>RESET</kbd>: that is the chip's recovery mode, which this installer doesn't use.
+            Coming from the official firmware? Follow the
+            <a href="https://guide.getomega.dev/docs/cfw/upsilon" target="_blank" rel="noopener">Omega guide</a> first.
           </p>
-          <p class="step-text">
-            Coming from the official firmware, or unsure about your calculator?
-            Follow the <a href="https://guide.getomega.dev/docs/cfw/upsilon" target="_blank" rel="noopener">NumWorks guide</a> first.
-          </p>
-          <div class="device" id="device">
-            <span class="dot" aria-hidden="true"></span>
-            <span id="device-text">No calculator connected</span>
-          </div>
-          <button class="btn btn-primary" id="btn-connect" type="button">Connect</button>
-        </li>
+        </details>
 
-        <!-- Step 2 -->
-        <li class="step">
-          <h2><span class="step-num">2</span>Choose the firmware</h2>
+        <details class="fold">
+          <summary>Custom: install your own files, or dump your calculator</summary>
 
-          <div class="sources" role="radiogroup" aria-label="Firmware source">
-            <label class="source">
-              <input type="radio" name="source" value="official" id="source-official" />
-              <span>
-                <strong>Latest Alpha</strong>
-                <small id="official-note">Checking for official builds…</small>
-              </span>
-            </label>
-            <label class="source">
-              <input type="radio" name="source" value="custom" id="source-custom" />
-              <span>
-                <strong>My own files</strong>
-                <small><code>.bin</code>, <code>.dfu</code> or a <code>binpack .tgz</code></small>
-              </span>
-            </label>
-          </div>
+          <h3>Install your own files</h3>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="file-input" multiple accept=".bin,.dfu,.tgz,.gz,.tar" />
+            <span><strong>Choose files</strong> or drop them here</span>
+            <small><code>.bin</code>, <code>.dfu</code> or a binpack <code>.tgz</code> (Alpha, Upsilon or Omega)</small>
+          </label>
+          <table class="files" id="files" hidden>
+            <thead>
+              <tr><th>File</th><th>Size</th><th>Use as</th><th><span class="sr-only">Remove</span></th></tr>
+            </thead>
+            <tbody id="files-body"></tbody>
+          </table>
+          <p class="fold-text hint" id="custom-hint"></p>
+          <div class="button-grid" id="custom-actions"></div>
+          <div class="progress" id="custom-progress" hidden><div class="progress-bar" id="custom-progress-bar"></div></div>
+          <div id="custom-status" class="status" role="status" aria-live="polite" hidden></div>
 
-          <div id="custom-panel" hidden>
-            <label class="dropzone" id="dropzone">
-              <input type="file" id="file-input" multiple accept=".bin,.dfu,.tgz,.gz,.tar" />
-              <span><strong>Choose files</strong> or drop them here</span>
-            </label>
-
-            <table class="files" id="files" hidden>
-              <thead>
-                <tr><th>File</th><th>Size</th><th>Use as</th><th><span class="sr-only">Remove</span></th></tr>
-              </thead>
-              <tbody id="files-body"></tbody>
-            </table>
-          </div>
-        </li>
-
-        <!-- Step 3 -->
-        <li class="step">
-          <h2><span class="step-num">3</span>Install</h2>
-          <p class="step-text" id="install-hint">Connect your calculator to continue.</p>
-          <div class="install-actions" id="install-actions"></div>
-
-          <div class="progress" id="progress" hidden>
-            <div class="progress-bar" id="progress-bar"></div>
-          </div>
-          <div id="status" class="status" role="status" aria-live="polite" hidden></div>
-        </li>
-      </ol>
-
-      <section class="step">
-        <h2>Dump from your calculator <span class="tag">Optional</span></h2>
-        <p class="step-text" id="dump-hint">Connect your calculator to continue.</p>
-        <div class="install-actions" id="dump-actions"></div>
-
-        <div class="progress" id="dump-progress" hidden>
-          <div class="progress-bar" id="dump-progress-bar"></div>
-        </div>
-        <div id="dump-status" class="status" role="status" aria-live="polite" hidden></div>
+          <h3>Dump from your calculator</h3>
+          <p class="fold-text hint" id="dump-hint"></p>
+          <div class="button-grid" id="dump-actions"></div>
+          <div class="progress" id="dump-progress" hidden><div class="progress-bar" id="dump-progress-bar"></div></div>
+          <div id="dump-status" class="status" role="status" aria-live="polite" hidden></div>
+        </details>
       </section>
 
       <details class="help">

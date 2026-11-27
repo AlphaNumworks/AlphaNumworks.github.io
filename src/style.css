@@ -198,6 +198,13 @@ code {
   margin: 0 auto 28px;
 }
 
+.hero .hero-motto {
+  margin: 0 auto 14px;
+  color: var(--accent-strong);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
 .hero h1 {
   font-size: clamp(2.4rem, 6vw, 3.4rem);
   line-height: 1.1;

@@ -23,6 +23,16 @@ const DUMPS = {
   '0100': [{ key: 'internal', label: 'Dump firmware', start: 0x08000000, size: 0x100000, suffix: 'internal' }],
 }
 
+// Each section of the page has its own buttons, hint, progress bar and status.
+const SECTIONS = ['auto', 'custom', 'dump']
+const ui = (section) => ({
+  actions: $(`${section}-actions`),
+  hint: $(`${section}-hint`),
+  progress: $(`${section}-progress`),
+  bar: $(`${section}-progress-bar`),
+  status: `${section}-status`,
+})
+
 const calculator = new Numworks()
 
 const state = {
@@ -32,9 +42,8 @@ const state = {
   slots: { slotA: false, slotB: false }, // which slots the current USB mode exposes
   osLabel: '',
   busy: false,
-  rebooting: false,
+  rebooting: null, // section that started an install ending with a reboot
   manifest: null,
-  source: 'custom', // "official" | "custom"
   images: [],
 }
 
@@ -43,21 +52,7 @@ const state = {
 
 async function init() {
   bindUi()
-
   state.manifest = await loadManifest()
-  const official = $('source-official')
-  if (state.manifest) {
-    $('official-note').textContent = state.manifest.version
-      ? `Version ${state.manifest.version}`
-      : 'Official build'
-    official.checked = true
-    state.source = 'official'
-  } else {
-    $('official-note').textContent = 'No official build published yet'
-    official.disabled = true
-    $('source-custom').checked = true
-    state.source = 'custom'
-  }
 
   if (!('usb' in navigator)) {
     $('unsupported').hidden = false
@@ -75,13 +70,6 @@ async function init() {
 
 function bindUi() {
   $('btn-connect').addEventListener('click', connect)
-
-  for (const radio of document.querySelectorAll('input[name="source"]')) {
-    radio.addEventListener('change', () => {
-      state.source = radio.value
-      render()
-    })
-  }
 
   const input = $('file-input')
   input.addEventListener('change', () => {
@@ -112,7 +100,7 @@ async function connect() {
     calculator.autoConnect(onConnected)
     // The user closed the browser prompt without picking a device.
     if (error?.name === 'NotFoundError') return
-    showError(error)
+    showError(error, 'auto-status')
   })
 }
 
@@ -134,9 +122,7 @@ async function onConnected() {
     state.model = '0110'
   }
   state.osLabel = ''
-  setStatus(null)
-  setStatus(null, '', 'dump-status')
-  render()
+  clearStatuses()
 
   // Reading platform info talks to the device: block other actions meanwhile,
   // otherwise its SET_ADDRESS commands could interleave with a write.
@@ -153,17 +139,16 @@ async function onConnected() {
 }
 
 function onDisconnected() {
-  const wasRebooting = state.rebooting
+  const rebootedFrom = state.rebooting
   state.connected = false
   state.model = null
-  state.rebooting = false
+  state.rebooting = null
 
-  if (wasRebooting) {
-    setStatus('success', 'Done! Alpha is installed and your calculator is restarting.')
-    $('progress').hidden = true
+  if (rebootedFrom) {
+    ui(rebootedFrom).progress.hidden = true
+    setStatus('success', 'Done! Alpha is installed and your calculator is restarting.', ui(rebootedFrom).status)
   } else if (!state.busy) {
-    setStatus(null)
-    setStatus(null, '', 'dump-status')
+    clearStatuses()
   }
 
   calculator.autoConnect(onConnected)
@@ -188,7 +173,7 @@ async function addFiles(fileList) {
     try {
       state.images.push(...(await readFirmwareFile(file)))
     } catch (error) {
-      showError(error)
+      showError(error, 'custom-status')
     }
   }
   render()
@@ -201,6 +186,18 @@ function removeImage(id) {
 
 // ---------------------------------------------------------------------------
 // Install
+
+/** Targets offered for the connected model. */
+function targetsForModel() {
+  return state.model === '0100'
+    ? [{ role: 'internal', label: 'Install Alpha' }]
+    : [
+        { role: 'slotA', label: 'Install slot A' },
+        { role: 'slotB', label: 'Install slot B' },
+      ]
+}
+
+const officialModel = () => (state.model === '0100' ? 'n0100' : 'n0110')
 
 /**
  * Build and check the list of writes for a target ("slotA" | "slotB" | "internal").
@@ -241,14 +238,15 @@ function buildPlan(images, target) {
   return { writes, warnings }
 }
 
-async function install(target) {
+/** @param {'auto'|'custom'} section  'auto' installs the official build, 'custom' the user's files. */
+async function install(target, section) {
   if (state.busy || !state.connected) return
   state.busy = true
   render()
 
+  const { progress, bar, status } = ui(section)
   const device = calculator.device
-  const bar = $('progress-bar')
-  $('progress').hidden = false
+  progress.hidden = false
   bar.style.width = '0%'
   const onProgress = (done, total) => {
     bar.style.width = `${Math.min(100, (done / total) * 100)}%`
@@ -257,27 +255,26 @@ async function install(target) {
 
   try {
     let images = state.images
-    if (state.source === 'official') {
-      setStatus('info', 'Downloading Alpha…')
-      images = await downloadOfficial(state.manifest, state.model === '0100' ? 'n0100' : 'n0110')
+    if (section === 'auto') {
+      setStatus('info', 'Downloading Alpha…', status)
+      images = await downloadOfficial(state.manifest, officialModel())
     }
 
     const { writes, warnings } = buildPlan(images, target)
     if (warnings.length && !window.confirm(`${warnings.join('\n\n')}\n\nInstall anyway?`)) {
-      $('progress').hidden = true
-      setStatus(null)
+      progress.hidden = true
+      setStatus(null, '', status)
       return
     }
 
     const rebootsAtEnd = addressOf(writes.at(-1)) === INTERNAL_FLASH
     const startedAt = performance.now()
+    const labels = { erase: 'Erasing', write: 'Writing', verify: 'Checking', leave: 'Restarting after' }
 
     for (const [index, image] of writes.entries()) {
       current = image
-      const isLast = index === writes.length - 1
-      const leave = isLast && rebootsAtEnd
+      const leave = index === writes.length - 1 && rebootsAtEnd
       const step = `${image.name} (${index + 1}/${writes.length}, ${formatSize(image.data.byteLength)})`
-      const labels = { erase: 'Erasing', write: 'Writing', verify: 'Checking', leave: 'Restarting after' }
       await flash(device, calculator.transferSize, addressOf(image), image.data, {
         eraseLength: image.eraseLength,
         // The bootloader is small and critical: check all of it before rebooting.
@@ -286,9 +283,9 @@ async function install(target) {
         onProgress,
         onPhase: (phase) => {
           // Set before the reboot command: the disconnect event can arrive before flash() returns.
-          if (phase === 'leave') state.rebooting = true
+          if (phase === 'leave') state.rebooting = section
           bar.style.width = '0%'
-          setStatus('info', `${labels[phase]} ${step}…`)
+          setStatus('info', `${labels[phase]} ${step}…`, status)
         },
       })
     }
@@ -299,29 +296,29 @@ async function install(target) {
     if (rebootsAtEnd) {
       // onDisconnected() clears `rebooting` and shows the success message.
       if (state.rebooting) {
-        setStatus('info', `Written and checked (${timing}). Waiting for the calculator to restart… (press RESET if nothing happens)`)
+        setStatus('info', `Written and checked (${timing}). Waiting for the calculator to restart… (press RESET if nothing happens)`, status)
       }
     } else {
-      $('progress').hidden = true
+      progress.hidden = true
       setStatus(
         'success',
         `Done, written and checked (${timing}). Press the RESET button on the back of your calculator to start Alpha.`,
+        status,
       )
     }
   } catch (error) {
-    state.rebooting = false
-    $('progress').hidden = true
+    state.rebooting = null
+    progress.hidden = true
     if (current?.role === 'bootloader') {
       // The internal flash may be half written: rebooting now would start a broken bootloader.
       showError(
-        new Error(
-          `${messageOf(error)} The bootloader is not fully written: do NOT reset or unplug the calculator, and press Install again.`,
-        ),
+        `${messageOf(error)} The bootloader is not fully written: do NOT reset or unplug the calculator, and press Install again.`,
+        status,
       )
     } else if (current) {
-      showError(new Error(`${messageOf(error)} Nothing else was changed. Press Install to try again.`))
+      showError(`${messageOf(error)} Nothing else was changed. Press Install to try again.`, status)
     } else {
-      showError(error)
+      showError(error, status)
     }
   } finally {
     state.busy = false
@@ -335,31 +332,25 @@ async function install(target) {
 /** Read a slot (or the N0100 firmware) and save it as a .bin file. */
 async function dump(region) {
   if (state.busy || !state.connected) return
+  const { progress, bar, status } = ui('dump')
   const device = calculator.device
   const end = region.start + region.size - 1
   if (!device.getSegment(region.start) || !device.getSegment(end)) {
-    showError(
-      new Error(
-        `This calculator does not expose 0x${region.start.toString(16)}–0x${end.toString(16)} for reading.`,
-      ),
-      'dump-status',
-    )
+    showError(`This calculator does not expose 0x${region.start.toString(16)}–0x${end.toString(16)} for reading.`, status)
     return
   }
 
   state.busy = true
   render()
-  const bar = $('dump-progress-bar')
-  $('dump-progress').hidden = false
+  progress.hidden = false
   bar.style.width = '0%'
-  device.logProgress = () => {}
   const startedAt = performance.now()
 
   try {
-    setStatus('info', 'Reading the calculator… (USB reads top out around 60 KB/s)', 'dump-status')
+    setStatus('info', 'Reading the calculator… (USB reads top out around 60 KB/s)', status)
     const data = await readRegion(device, calculator.transferSize, region, (done, total) => {
       bar.style.width = `${Math.min(100, (done / total) * 100)}%`
-      setStatus('info', `Reading… ${formatSize(done)}`, 'dump-status')
+      setStatus('info', `Reading… ${formatSize(done)}`, status)
     })
 
     // Only save something the installer would accept back.
@@ -370,17 +361,17 @@ async function dump(region) {
       throw new Error(`${where} does not contain a firmware that can be reinstalled (${error}). Nothing was saved.`)
     }
 
-    // Named so the file is recognised again when dropped in step 2.
+    // Named so the file is recognised again when added to "Install your own files".
     const date = new Date().toISOString().slice(0, 10)
     const model = (MODEL_NAMES[state.model] ?? 'numworks').toLowerCase()
     const fileName = `${model}-dump-${date}.${region.suffix}.bin`
     saveFile(new Blob([data]), fileName)
     const timing = formatTiming(data.byteLength, performance.now() - startedAt)
-    setStatus('success', `Saved ${fileName} (${formatSize(data.byteLength)}, ${timing}).`, 'dump-status')
+    setStatus('success', `Saved ${fileName} (${formatSize(data.byteLength)}, ${timing}).`, status)
   } catch (error) {
-    showError(error, 'dump-status')
+    showError(error, status)
   } finally {
-    $('dump-progress').hidden = true
+    progress.hidden = true
     state.busy = false
     render()
   }
@@ -397,79 +388,40 @@ function saveFile(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-function renderDump() {
-  const actions = $('dump-actions')
-  const hint = $('dump-hint')
-  actions.replaceChildren()
-
-  if (!state.connected) {
-    hint.textContent = 'Connect your calculator to continue.'
-    return
-  }
-
-  // Unknown models with external flash are handled like an N0110 elsewhere.
-  const regions = DUMPS[state.model] ?? (state.model === '????' ? DUMPS['0110'] : null)
-  if (!regions) {
-    hint.textContent = `Dumping is not available on the ${MODEL_NAMES[state.model] ?? 'connected model'}.`
-    return
-  }
-
-  const device = calculator.device
-  const reachable = (region) =>
-    Boolean(device?.memoryInfo && device.getSegment(region.start) && device.getSegment(region.start + region.size - 1))
-
-  for (const region of regions) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'btn btn-secondary'
-    button.textContent = region.label
-    button.disabled = state.busy || !reachable(region)
-    button.addEventListener('click', () => dump(region))
-    actions.append(button)
-  }
-
-  const missing = regions.filter((region) => !reachable(region))
-  if (state.model !== '0100' && missing.length) {
-    hint.textContent = slotModeHint(missing.map((region) => `slot${region.key}`))
-  } else {
-    hint.textContent =
-      state.model === '0100'
-        ? 'Save the current firmware as a .bin file.'
-        : 'Save the firmware of a slot as a .bin file you can reinstall later. Use the same bootloader mode as for installing.'
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Rendering
 
 function render() {
   renderDevice()
   renderFiles()
-  renderActions()
+  renderInstall('auto')
+  renderInstall('custom')
   renderDump()
 }
 
 function renderDevice() {
-  const box = $('device')
-  const text = $('device-text')
-  box.classList.toggle('connected', state.connected)
+  const title = $('panel-title')
+  const info = $('device-text')
+  const button = $('btn-connect')
 
   if (!state.connected) {
-    text.textContent = 'No calculator connected'
-  } else {
-    const name = MODEL_NAMES[state.model] ?? 'Unknown model'
-    const parts = [`NumWorks ${name}`]
-    if (state.osLabel) parts.push(state.osLabel)
-    if (state.model === '0110') parts.push(`access: ${slotAccessLabel()}`)
-    text.textContent = parts.join(' — ')
+    title.textContent = 'Connect your calculator to install Alpha.'
+    info.textContent = 'No calculator connected.'
+    button.textContent = 'Connect'
+    button.disabled = !('usb' in navigator)
+    return
   }
-  $('btn-connect').hidden = state.connected
+
+  title.textContent = state.model === '0100' ? 'Install Alpha on your N0100.' : 'Choose a slot to install Alpha.'
+  const parts = [`Model: ${MODEL_NAMES[state.model] ?? 'unknown'}`]
+  if (state.osLabel) parts.push(state.osLabel)
+  if (state.model === '0110') parts.push(`Access: ${slotAccessLabel()}`)
+  info.textContent = parts.join(' | ')
+  button.textContent = 'Connected'
+  button.disabled = true
 }
 
 function renderFiles() {
-  const isCustom = state.source === 'custom'
-  $('custom-panel').hidden = !isCustom
-
   const table = $('files')
   const body = $('files-body')
   table.hidden = state.images.length === 0
@@ -494,7 +446,7 @@ function renderFiles() {
       }
       select.addEventListener('change', () => {
         image.role = select.value
-        renderActions()
+        renderInstall('custom')
       })
       roleCell.append(select)
 
@@ -529,69 +481,110 @@ function slotModeHint(missing) {
   )
 }
 
-function renderActions() {
-  const actions = $('install-actions')
-  const hint = $('install-hint')
+/** Buttons and hint of the "auto" (official build) or "custom" (own files) section. */
+function renderInstall(section) {
+  const { actions, hint } = ui(section)
   actions.replaceChildren()
+  hint.hidden = false
 
   if (!state.connected) {
-    hint.textContent = 'Connect your calculator to continue.'
+    // The panel title already asks to connect.
+    hint.textContent = section === 'auto' ? '' : 'Connect your calculator above first.'
+    hint.hidden = section === 'auto'
     return
   }
-
   if (state.model === '0115' || state.model === '0120') {
     hint.textContent = `The ${MODEL_NAMES[state.model]} is not supported yet. Alpha runs on the N0100 and N0110.`
     return
   }
 
-  const targets =
-    state.model === '0100'
-      ? [{ role: 'internal', label: 'Install Alpha' }]
-      : [
-          { role: 'slotA', label: 'Install to slot A' },
-          { role: 'slotB', label: 'Install to slot B' },
-        ]
-
-  const has = (role) => state.source === 'official' || state.images.some((i) => i.role === role)
-
+  const targets = targetsForModel()
+  const official = state.manifest?.[officialModel()]
+  const has = (role) =>
+    section === 'auto' ? Boolean(official?.[role]) : state.images.some((image) => image.role === role)
   const reachable = (role) => role === 'internal' || state.slots[role]
 
   for (const { role, label } of targets) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = 'btn btn-primary'
+    button.className = section === 'auto' ? 'btn btn-primary' : 'btn btn-outline'
     button.textContent = label
     button.disabled = state.busy || !has(role) || !reachable(role)
-    button.addEventListener('click', () => install(role))
+    button.addEventListener('click', () => install(role, section))
     actions.append(button)
   }
 
   const missing = targets.map(({ role }) => role).filter((role) => !reachable(role))
-  hint.textContent =
-    !state.busy && missing.length ? slotModeHint(missing) : installHint(targets, has)
+  hint.textContent = !state.busy && missing.length ? slotModeHint(missing) : installHint(section, targets, has)
 }
 
-function installHint(targets, has) {
-  if (state.busy) return 'Installing — keep the calculator plugged in.'
+function installHint(section, targets, has) {
+  if (state.busy) return 'Busy — keep the calculator plugged in.'
   if (!targets.some(({ role }) => has(role))) {
-    return state.source === 'custom'
-      ? `Add a file for ${targets.map(({ role }) => ROLES[role].label).join(' or ')} in step 2.`
-      : 'No official build is available for this model.'
+    return section === 'auto'
+      ? 'No official Alpha build is published yet: use “Custom” below to install your own files.'
+      : `Add a file for ${targets.map(({ role }) => ROLES[role].label).join(' or ')}.`
   }
+  if (section === 'auto' && state.manifest?.version) {
+    return `Alpha ${state.manifest.version}. ${slotHint(has)}`
+  }
+  return slotHint(has)
+}
+
+function slotHint(has) {
   if (state.model === '0100') return 'Alpha will replace the current firmware.'
-  if (!state.internalAvailable) {
-    return 'Only the selected slot will be written (the bootloader is kept). Press RESET afterwards.'
+  if (!state.internalAvailable) return 'Only the selected slot is written; the other slot and the bootloader are kept.'
+  if (!has('bootloader')) {
+    return 'Only the selected slot is written. Your calculator must already have an Alpha, Upsilon or Omega bootloader.'
   }
-  if (state.source === 'custom' && !has('bootloader')) {
-    return 'No bootloader file selected: only the slot will be written. Your calculator must already have an Alpha, Upsilon or Omega bootloader.'
+  return 'The bootloader and the selected slot are written; the other slot is kept.'
+}
+
+function renderDump() {
+  const { actions, hint } = ui('dump')
+  actions.replaceChildren()
+
+  if (!state.connected) {
+    hint.textContent = 'Connect your calculator above first.'
+    return
   }
-  return 'The bootloader and the selected slot will be written. The other slot is left untouched.'
+
+  // Unknown models with external flash are handled like an N0110 elsewhere.
+  const regions = DUMPS[state.model] ?? (state.model === '????' ? DUMPS['0110'] : null)
+  if (!regions) {
+    hint.textContent = `Dumping is not available on the ${MODEL_NAMES[state.model] ?? 'connected model'}.`
+    return
+  }
+
+  const device = calculator.device
+  const reachable = (region) =>
+    Boolean(device?.memoryInfo && device.getSegment(region.start) && device.getSegment(region.start + region.size - 1))
+
+  for (const region of regions) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'btn btn-outline'
+    button.textContent = region.label
+    button.disabled = state.busy || !reachable(region)
+    button.addEventListener('click', () => dump(region))
+    actions.append(button)
+  }
+
+  const missing = regions.filter((region) => !reachable(region))
+  if (state.model !== '0100' && missing.length) {
+    hint.textContent = slotModeHint(missing.map((region) => `slot${region.key}`))
+  } else {
+    hint.textContent =
+      state.model === '0100'
+        ? 'Save the current firmware as a .bin file.'
+        : 'Save the firmware of a slot as a .bin file you can reinstall later.'
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Status
 
-function setStatus(kind, message, id = 'status') {
+function setStatus(kind, message, id) {
   const status = $(id)
   if (!kind) {
     status.hidden = true
@@ -602,12 +595,16 @@ function setStatus(kind, message, id = 'status') {
   status.textContent = message
 }
 
+function clearStatuses() {
+  for (const section of SECTIONS) setStatus(null, '', ui(section).status)
+}
+
 /** webdfu often rejects with plain strings rather than Error objects. */
 function messageOf(error) {
   return typeof error === 'string' ? error : (error?.message ?? String(error))
 }
 
-function showError(error, id = 'status') {
+function showError(error, id) {
   const message = messageOf(error)
   let hint = ''
   if (message.includes('Unable to claim interface')) {

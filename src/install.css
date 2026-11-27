@@ -1,7 +1,7 @@
-/* Installer page */
+/* Installer page: one sober panel, details folded inside it. */
 
 main.installer {
-  max-width: 760px;
+  max-width: 620px;
   padding-top: 56px;
   padding-bottom: 72px;
 }
@@ -33,317 +33,114 @@ main.installer {
   padding: 12px 16px;
   margin-bottom: 16px;
   font-size: 0.95rem;
-  border: 1px solid transparent;
+  border: 1px solid #f5c6c2;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .notice strong {
   display: block;
 }
 
-.notice-error {
-  background: var(--danger-soft);
-  border-color: #f5c6c2;
-  color: var(--danger);
-}
+/* ---------- Panel ---------- */
 
-.notice-warning {
-  background: var(--warning-soft);
-  border-color: #f3dfb0;
-  color: var(--warning);
-}
-
-/* ---------- Steps ---------- */
-
-.steps {
-  list-style: none;
-  padding: 0;
-  margin: 32px 0 0;
-}
-
-.step {
+.panel {
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 24px;
-  margin-bottom: 16px;
 }
 
-.step h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 1.15rem;
-  margin: 0 0 12px;
+.panel-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 6px;
 }
 
-.step-num {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-size: 0.9rem;
-  font-weight: 700;
-  flex: none;
-}
-
-.step-text {
+.panel-info {
   color: var(--muted);
-  margin: 0 0 16px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
+  margin: 0 0 4px;
 }
 
-/* ---------- Device ---------- */
+#btn-connect {
+  margin-top: 16px;
+}
 
-.device {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.btn-block {
+  width: 100%;
+}
+
+.btn-outline {
+  background: var(--bg);
+  color: var(--text);
+  border-color: var(--border);
+  font-weight: 500;
+}
+
+.btn-outline:hover:not(:disabled) {
   background: var(--surface);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  font-size: 0.95rem;
 }
 
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #b8bec8;
-  flex: none;
+.btn-outline:disabled {
+  opacity: 1;
+  color: #9aa1ab;
 }
 
-.device.connected .dot {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* ---------- Sources ---------- */
-
-.sources {
+.button-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-}
-
-.source {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
-  cursor: pointer;
-}
-
-.source:has(input:checked) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.source:has(input:disabled) {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.source input {
-  accent-color: var(--accent);
-  margin-top: 5px;
-}
-
-.source small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-/* ---------- Custom files ---------- */
-
-#custom-panel {
   margin-top: 16px;
 }
 
-.dropzone {
-  display: block;
-  border: 1.5px dashed #c9ced6;
-  border-radius: var(--radius);
-  padding: 24px;
-  text-align: center;
-  color: var(--muted);
-  cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
-}
-
-.dropzone:hover,
-.dropzone.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.dropzone strong {
-  color: var(--accent-strong);
-}
-
-.dropzone input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.dropzone:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.files {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 16px;
-  font-size: 0.9rem;
-}
-
-.files th {
-  text-align: left;
-  font-weight: 600;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.files td {
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-.files td:first-child {
-  word-break: break-all;
-  font-family: var(--mono);
-  font-size: 0.85rem;
-}
-
-.files td:nth-child(2) {
-  white-space: nowrap;
-  color: var(--muted);
-}
-
-.files select {
-  font: inherit;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-}
-
-.remove {
-  border: none;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 1.2rem;
-  line-height: 1;
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.remove:hover {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
-
-/* ---------- Install ---------- */
-
-.install-actions {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.install-actions:empty {
+.button-grid:empty {
   display: none;
 }
 
-.progress {
-  height: 8px;
-  background: var(--surface);
-  border-radius: 99px;
-  overflow: hidden;
-  margin-top: 20px;
+/* A single button (N0100) takes the whole row. */
+.button-grid > :only-child {
+  grid-column: 1 / -1;
 }
 
-.progress-bar {
-  height: 100%;
-  width: 0;
-  background: var(--accent);
-  transition: width 0.15s;
+/* ---------- Folded sections inside the panel ---------- */
+
+.fold {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding-top: 14px;
 }
 
-.status {
-  margin-top: 16px;
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: 0.95rem;
+.fold + .fold {
+  margin-top: 14px;
 }
 
-.status.success {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.status.error {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-/* ---------- Help ---------- */
-
-.help {
-  margin-top: 32px;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.help summary {
+.fold > summary {
   cursor: pointer;
-  color: var(--text);
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
-.help ul {
-  padding-left: 20px;
+.fold[open] > summary {
+  margin-bottom: 14px;
 }
 
-.help li {
-  margin: 8px 0;
+.fold h3 {
+  font-size: 0.95rem;
+  margin: 20px 0 10px;
 }
 
-@media (max-width: 600px) {
-  .sources {
-    grid-template-columns: 1fr;
-  }
-
-  .step {
-    padding: 18px;
-  }
+.fold h3:first-of-type {
+  margin-top: 4px;
 }
 
-/* ---------- Dump ---------- */
-
-.tag {
-  font-size: 0.75rem;
-  font-weight: 600;
+.fold-text {
   color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  padding: 1px 8px;
+  font-size: 0.92rem;
+  margin: 12px 0 0;
+}
+
+.hint:empty {
+  display: none;
 }
 
 /* ---------- Connection how-to ---------- */
@@ -351,8 +148,7 @@ main.installer {
 .howto {
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  margin-bottom: 16px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
 .howto details + details {
@@ -362,7 +158,7 @@ main.installer {
 .howto summary {
   cursor: pointer;
   font-weight: 600;
-  padding: 10px 14px;
+  padding: 9px 14px;
 }
 
 .howto details[open] summary {
@@ -389,3 +185,170 @@ kbd {
   padding: 0 5px;
 }
 
+/* ---------- Custom files ---------- */
+
+.dropzone {
+  display: block;
+  border: 1.5px dashed #c9ced6;
+  border-radius: var(--radius);
+  padding: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.dropzone:hover,
+.dropzone.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dropzone strong {
+  color: var(--accent-strong);
+}
+
+.dropzone small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+}
+
+.dropzone input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.dropzone:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.files {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 0.88rem;
+}
+
+.files th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.files td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.files td:first-child {
+  word-break: break-all;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.files td:nth-child(2) {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.files select {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.remove {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.remove:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* ---------- Progress & status ---------- */
+
+.progress {
+  height: 6px;
+  background: var(--surface);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-top: 16px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.15s;
+}
+
+.status {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+
+.status.success {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.status.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---------- Troubleshooting ---------- */
+
+.help {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.help summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.help ul {
+  padding-left: 20px;
+}
+
+.help li {
+  margin: 8px 0;
+}
+
+@media (max-width: 600px) {
+  .panel {
+    padding: 18px;
+  }
+
+  .button-grid {
+    grid-template-columns: 1fr;
+  }
+}
