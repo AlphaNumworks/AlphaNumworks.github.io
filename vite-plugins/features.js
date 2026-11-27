@@ -10,15 +10,31 @@
 //   contributors: @user1, @user2   # GitHub handles, or empty
 //   ---
 //
-//   Detailed description in Markdown…
+//   Detailed description in Markdown… (optional: without it, the row
+//   doesn't unfold)
 //
 // Files are listed in name order: prefix them with a number (01-, 02-…).
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { marked } from 'marked'
+import hljs from 'highlight.js'
+import { Marked } from 'marked'
+import { markedHighlight } from 'marked-highlight'
 
 const PLACEHOLDER = '<!-- features -->'
+
+// Code blocks are highlighted at build time (```python, ```js, … ; an unknown
+// or missing language is shown as plain text).
+const marked = new Marked(
+  markedHighlight({
+    emptyLangClass: 'hljs',
+    langPrefix: 'hljs language-',
+    highlight(code, lang) {
+      const language = hljs.getLanguage(lang) ? lang : 'plaintext'
+      return hljs.highlight(code, { language }).value
+    },
+  }),
+)
 const STATUSES = {
   done: { label: 'Done', className: 'done' },
   testing: { label: 'Testing', className: 'testing' },
@@ -62,22 +78,31 @@ function parseFile(path) {
 
 function renderRow(feature, index) {
   const id = `feature-${index + 1}`
+  const hasDetails = feature.body.length > 0
   const who = feature.contributors.length
     ? `<td>${feature.contributors
         .map((name) => `<a href="https://github.com/${name}" target="_blank" rel="noopener">@${name}</a>`)
         .join(', ')}</td>`
     : '<td class="nobody">awoo</td>'
 
-  return `
-                <tr class="feature-row">
-                  <td><button class="feature-toggle" type="button" aria-expanded="false" aria-controls="${id}">${escapeHtml(feature.title)}</button></td>
-                  <td>${marked.parseInline(feature.description)}</td>
-                  <td class="status-${feature.status.className}">${feature.status.label}</td>
-                  ${who}
-                </tr>
+  // A feature without a detailed description has nothing to unfold.
+  const title = hasDetails
+    ? `<button class="feature-toggle" type="button" aria-expanded="false" aria-controls="${id}">${escapeHtml(feature.title)}</button>`
+    : `<span class="feature-name">${escapeHtml(feature.title)}</span>`
+  const details = hasDetails
+    ? `
                 <tr class="feature-details" id="${id}">
                   <td colspan="4"><div class="feature-about">${marked.parse(feature.body)}</div></td>
                 </tr>`
+    : ''
+
+  return `
+                <tr class="feature-row">
+                  <td>${title}</td>
+                  <td>${marked.parseInline(feature.description)}</td>
+                  <td class="status-${feature.status.className}">${feature.status.label}</td>
+                  ${who}
+                </tr>${details}`
 }
 
 export default function featuresPlugin(directory) {

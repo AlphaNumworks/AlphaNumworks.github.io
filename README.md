@@ -39,7 +39,9 @@ contributors: @user1, @user2   # GitHub handles, or leave empty
 ---
 
 Detailed description shown when the row is unfolded: Markdown with
-headings, lists, links, `inline code` and fenced code blocks.
+headings, lists, links, `inline code` and fenced code blocks, highlighted
+at build time (```python, ```js, …). Without a description, the row does
+not unfold.
 ```
 
 `npm run dev` reloads the page when a file changes. The build fails with a
