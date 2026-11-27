@@ -21,3 +21,13 @@ const observer = new IntersectionObserver(
   { threshold: 0.15 },
 )
 for (const element of document.querySelectorAll('.reveal')) observer.observe(element)
+
+// Feature table: clicking a feature name unfolds its detailed description.
+for (const button of document.querySelectorAll('.feature-toggle')) {
+  button.addEventListener('click', () => {
+    const details = document.getElementById(button.getAttribute('aria-controls'))
+    const open = button.getAttribute('aria-expanded') !== 'true'
+    button.setAttribute('aria-expanded', String(open))
+    details.classList.toggle('is-open', open)
+  })
+}

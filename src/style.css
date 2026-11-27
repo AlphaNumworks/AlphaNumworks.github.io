@@ -374,6 +374,70 @@ code {
   color: #9aa1ab;
 }
 
+.feature-toggle {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feature-toggle::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s;
+}
+
+.feature-toggle[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+
+.feature-toggle:hover {
+  color: var(--accent-strong);
+}
+
+/* Without JS every description stays visible; with JS they unfold on click. */
+.js .feature-details:not(.is-open) {
+  display: none;
+}
+
+.feature-table .feature-details td {
+  padding: 4px 12px 20px 30px;
+}
+
+/* The separator goes under the details when they are shown. */
+.feature-row:has(+ .feature-details) td {
+  border-bottom: none;
+}
+
+.js .feature-row:has(+ .feature-details:not(.is-open)) td {
+  border-bottom: 1px solid var(--border);
+}
+
+.feature-about {
+  max-width: 720px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.feature-about p {
+  margin: 0 0 10px;
+}
+
+.feature-about p:last-child {
+  margin-bottom: 0;
+}
+
 /* ---------- CTA band ---------- */
 
 .cta {
