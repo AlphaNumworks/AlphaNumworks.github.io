@@ -317,6 +317,11 @@ code {
   overflow-x: auto;
 }
 
+.features-more {
+  margin: 18px 0 0;
+  font-size: 0.95rem;
+}
+
 .feature-table {
   width: 100%;
   border-collapse: collapse;
@@ -436,8 +441,39 @@ code {
   margin: 0 0 10px;
 }
 
-.feature-about p:last-child {
+.feature-about > :last-child {
   margin-bottom: 0;
+}
+
+.feature-about h2,
+.feature-about h3 {
+  color: var(--text);
+  font-size: 1rem;
+  margin: 18px 0 8px;
+}
+
+.feature-about ul,
+.feature-about ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.feature-about pre {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.feature-about pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--text);
 }
 
 /* ---------- CTA band ---------- */

@@ -25,6 +25,26 @@ Omega files (`epsilon.onboarding.A.bin`, `epsilon.A.n0110.bin`, binpacks, `.dfu`
 - `src/firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files
 - `public/binaries/` — official builds served by the site (empty for now)
 
+## Editing the features
+
+The feature table of the home page is generated from `content/features/*.md`,
+one file per feature, listed in file name order (`01-…`, `02-…`):
+
+```md
+---
+title: alpha-py
+description: One line shown in the table (inline Markdown allowed).
+status: Done            # Done | Testing | In progress | To do
+contributors: @user1, @user2   # GitHub handles, or leave empty
+---
+
+Detailed description shown when the row is unfolded: Markdown with
+headings, lists, links, `inline code` and fenced code blocks.
+```
+
+`npm run dev` reloads the page when a file changes. The build fails with a
+clear message if a file has a missing field, an unknown status or a bad handle.
+
 ## Publishing official builds
 
 Put the files in `public/binaries/` with a `manifest.json`:

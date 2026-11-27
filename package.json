@@ -12,6 +12,7 @@
     "upsilon.js": "^1.4.2"
   },
   "devDependencies": {
+    "marked": "^18.3.0",
     "vite": "^8.4.0"
   }
 }
