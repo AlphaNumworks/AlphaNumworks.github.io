@@ -192,28 +192,31 @@ code {
 }
 
 .hero-logo {
-  width: 96px;
-  height: 96px;
-  border-radius: 22px;
-  margin: 0 auto 28px;
+  width: auto;
+  height: 150px;
+  margin: 0 auto 24px;
+}
+
+.hero .hero-slogan {
+  margin: 0 auto 10px;
+  color: var(--text);
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .hero .hero-motto {
-  margin: 0 auto 14px;
+  margin: 0 auto 24px;
   color: var(--accent-strong);
   font-size: 1.05rem;
   font-weight: 600;
 }
 
 .hero h1 {
-  font-size: clamp(2.4rem, 6vw, 3.4rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  margin: 0 0 16px;
-}
-
-.hero h1 span {
-  color: var(--accent);
+  font-size: clamp(3rem, 8vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin: 0 0 14px;
 }
 
 .hero p {
@@ -353,9 +356,5 @@ code {
 
   .nav {
     gap: 16px;
-  }
-
-  .hero h1 br {
-    display: none;
   }
 }
