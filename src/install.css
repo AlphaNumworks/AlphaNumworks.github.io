@@ -66,6 +66,22 @@ main.installer {
   margin-top: 16px;
 }
 
+/* "Change" next to a model the user picked. */
+.link-button {
+  font: inherit;
+  color: var(--accent-strong);
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
 .btn-block {
   width: 100%;
 }
@@ -260,6 +276,20 @@ kbd {
 .files td:nth-child(2) {
   white-space: nowrap;
   color: var(--muted);
+}
+
+/* Model a file is built for, next to its name. */
+.file-model {
+  display: inline-block;
+  font-family: var(--font);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  word-break: normal;
 }
 
 .files select {

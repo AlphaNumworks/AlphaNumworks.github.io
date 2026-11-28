@@ -30,7 +30,7 @@
     <main class="container installer">
       <h1>Install Alpha</h1>
       <p class="lead">
-        Flash Alpha on your NumWorks N0100 or N0110 from your browser.
+        Flash Alpha on your NumWorks N0100, N0110 or N0115 from your browser.
         Back up your Python scripts first: installing may erase them.
       </p>
 
@@ -43,6 +43,9 @@
       <section class="panel">
         <h2 class="panel-title" id="panel-title">Connect your calculator to install Alpha.</h2>
         <p class="panel-info" id="device-text">No calculator connected.</p>
+        <p class="panel-info" id="model-change" hidden>
+          Wrong model? <button class="link-button" id="btn-change-model" type="button">Change it</button>
+        </p>
         <p class="panel-info" id="auto-hint" hidden></p>
 
         <button class="btn btn-outline btn-block" id="btn-connect" type="button">Connect</button>
@@ -54,7 +57,7 @@
           <summary>How to connect your calculator</summary>
           <div class="howto">
             <details name="howto" open>
-              <summary>N0110 with the Alpha or Upsilon bootloader</summary>
+              <summary>N0110 or N0115 with the Alpha or Upsilon bootloader</summary>
               <ol>
                 <li>Press <kbd>RESET</kbd> on the back, without holding any key: the bootloader menu appears.</li>
                 <li>
@@ -65,7 +68,7 @@
               </ol>
             </details>
             <details name="howto">
-              <summary>N0110 with the Omega bootloader</summary>
+              <summary>N0110 or N0115 with the Omega bootloader</summary>
               <ol>
                 <li>Hold <kbd>4</kbd> and press <kbd>RESET</kbd>: the bootloader screen appears.</li>
                 <li>
@@ -87,6 +90,7 @@
             Don't use <kbd>6</kbd>&nbsp;+&nbsp;<kbd>RESET</kbd>: that is the chip's recovery mode, which this installer doesn't use.
             Coming from the official firmware? Follow the
             <a href="https://guide.getomega.dev/docs/cfw/upsilon" target="_blank" rel="noopener">Omega guide</a> first.
+            An N0115 must be unlocked with a hardware tool before it can run Alpha.
           </p>
         </details>
 

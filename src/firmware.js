@@ -1,14 +1,20 @@
 // Firmware file handling: turns user-provided files (.bin, .dfu, .tgz/.tar)
 // into a flat list of images, each with a role and a flash address.
 
-/** Where each role is written on the calculator. */
+/** Where each role is written on the calculator. The N0110 and N0115 share the same layout. */
 export const ROLES = {
-  bootloader: { label: 'Bootloader (N0110)', address: 0x08000000 },
-  slotA: { label: 'Slot A (N0110)', address: 0x90000000 },
-  slotB: { label: 'Slot B (N0110)', address: 0x90400000 },
+  bootloader: { label: 'Bootloader', address: 0x08000000 },
+  slotA: { label: 'Slot A', address: 0x90000000 },
+  slotB: { label: 'Slot B', address: 0x90400000 },
   internal: { label: 'Firmware (N0100)', address: 0x08000000 },
   ignore: { label: 'Ignore', address: null },
 }
+
+// A model in a file or folder name: "epsilon.A.n0115.bin", "n0115/bootloader.bin".
+const MODEL_IN_NAME = /(?:^|[^a-z0-9])n01(00|10|15|20)(?![0-9])/
+// FCC ID compiled into N0110 firmwares (Epsilon, Upsilon, Omega, Alpha). N0115
+// builds return "NA" instead, so a slot holding this string is an N0110 build.
+const N0110_FCC_ID = '2ALWP-N0110'
 
 const INTERNAL_START = 0x08000000
 const INTERNAL_END = 0x08100000 // 1 MB covers both N0100 (1 MB) and N0110 (64 KB)
@@ -25,6 +31,8 @@ let nextId = 1
  * @property {ArrayBuffer} data
  * @property {keyof ROLES} role
  * @property {keyof ROLES} detectedRole  Role guessed when the file was loaded
+ * @property {'0100'|'0110'|'0115'|'0120'|null} model  Model the image is built
+ *                                  for, when its name or content tells
  * @property {number|null} fixedAddress  Set for images extracted from a .dfu
  * @property {number} eraseLength   Length of the original file. Trailing 0xFF
  *                                  bytes are not sent, but this whole range is
@@ -44,13 +52,27 @@ export function guessRole(fileName) {
   const name = fileName.split('/').pop().toLowerCase()
   if (name.endsWith('.sha256') || !name.endsWith('.bin')) return 'ignore'
   if (name.includes('flasher')) return 'ignore'
-  if (/n01(15|20)/.test(name)) return 'ignore' // models Alpha doesn't support
-  const base = name.replace(/[._-]n01[01]0(?=\.bin$)/, '') // drop a ".n0110" / ".n0100" suffix
+  if (/n0120/.test(name)) return 'ignore' // model Alpha doesn't support
+  const base = name.replace(/[._-]n01(00|10|15)(?=\.bin$)/, '') // drop a ".n0110" / ".n0115" suffix
   if (base.includes('bootloader')) return 'bootloader'
   if (/(^|[._-])a\.bin$/.test(base)) return 'slotA'
   if (/(^|[._-])b\.bin$/.test(base)) return 'slotB'
   if (base.includes('internal')) return 'internal'
   return 'ignore'
+}
+
+/**
+ * Model an image is built for, or null when nothing tells. The N0110 FCC ID
+ * in a slot wins over the file name; a bootloader has no such marker (the
+ * N0110 and N0115 ones only differ in code), so only its name tells.
+ * @param {string} fileName  Full path, folders included (tar entries)
+ */
+export function detectModel(fileName, data) {
+  const bytes = new Uint8Array(data)
+  // A 64 KB image is a bootloader or a tiny file: no FCC ID to look for.
+  if (bytes.length > 0x10000 && new TextDecoder('latin1').decode(bytes).includes(N0110_FCC_ID)) return '0110'
+  const match = fileName.toLowerCase().match(MODEL_IN_NAME)
+  return match ? `01${match[1]}` : null
 }
 
 /** Guess a role from a flash address (used for .dfu elements). */
@@ -85,7 +107,7 @@ export async function readFirmwareFile(file) {
   return [makeImage(file.name, await file.arrayBuffer())]
 }
 
-function makeImage(name, data, role = guessRole(name), fixedAddress = null) {
+function makeImage(name, data, role = guessRole(name), fixedAddress = null, model = detectModel(name, data)) {
   return {
     id: nextId++,
     name,
@@ -93,6 +115,7 @@ function makeImage(name, data, role = guessRole(name), fixedAddress = null) {
     eraseLength: data.byteLength,
     role,
     detectedRole: role,
+    model,
     fixedAddress,
   }
 }
@@ -177,7 +200,7 @@ export function validateImage(image) {
   const validStack = sp > SRAM_START && sp <= SRAM_END
 
   if (role === 'bootloader') {
-    if (image.eraseLength > 0x10000) return { error: 'is larger than the N0110 internal flash (64 KB).' }
+    if (image.eraseLength > 0x10000) return { error: 'is larger than the internal flash of the N0110 and N0115 (64 KB).' }
     // The bootloader runs from the ITCM alias of internal flash (0x00200000).
     if (!validStack || reset < 0x00200000 || reset >= 0x00210000) return { error: 'is not a bootloader.' }
     // Never write another bootloader (e.g. the official one): it could lock the calculator.
@@ -288,9 +311,11 @@ function parseDfu(buffer, fileName) {
  *   "n0110": { "bootloader": "n0110/bootloader.bin",
  *              "slotA": "n0110/epsilon.onboarding.A.bin",
  *              "slotB": "n0110/epsilon.onboarding.B.bin" },
+ *   "n0115": { …same keys as "n0110"… },
  *   "n0100": { "internal": "n0100/epsilon.onboarding.en.internal.bin" }
  * }
  * Every file may have a sibling "<file>.sha256" that is checked if present.
+ * Each model is optional: the installer only offers the ones listed.
  */
 export async function loadManifest() {
   try {
@@ -302,7 +327,7 @@ export async function loadManifest() {
   }
 }
 
-/** Download the official images for a model ("n0100" | "n0110"). */
+/** Download the official images for a model ("n0100" | "n0110" | "n0115"). */
 export async function downloadOfficial(manifest, model) {
   const files = manifest?.[model]
   if (!files) throw new Error(`No official build for ${model.toUpperCase()}`)
@@ -314,7 +339,10 @@ export async function downloadOfficial(manifest, model) {
     if (!response.ok) throw new Error(`Download failed: ${url} (${response.status})`)
     const data = await response.arrayBuffer()
     await verifyChecksum(url, data)
-    images.push(makeImage(path.split('/').pop(), data, role))
+    // The manifest key says which model the files are for. The content check
+    // still runs: an N0110 slot listed under "n0115" by mistake is caught.
+    const detected = detectModel(path, data)
+    images.push(makeImage(path.split('/').pop(), data, role, null, detected === '0110' ? '0110' : model.slice(1)))
   }
   return images
 }
