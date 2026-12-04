@@ -308,10 +308,43 @@ function parseDfu(buffer, fileName) {
 }
 
 // ---------------------------------------------------------------------------
-// Official builds published under /binaries/ (none yet).
+// Username
+
+// The Omega header of a firmware holds a 16-byte, NUL-terminated username,
+// between two Omega magics (0x14 bytes before it, 0x10 bytes after it). It sits
+// in the userland header of a slot (+64 KB) and in the N0100 platform info,
+// right after the vector table. See ion/src/device/*/platform_info.cpp.
+const USERNAME_OFFSETS = { slotA: 0x1003c, slotB: 0x1003c, internal: 0x1f8 }
+export const USERNAME_LENGTH = 15
 
 /**
- * Expected shape of /binaries/manifest.json:
+ * Copy of `image` with `username` written in its Omega header, or null when the
+ * image has no such header (e.g. the official firmware).
+ */
+export function withUsername(image, username) {
+  if (!/^[\x20-\x7e]*$/.test(username) || username.length > USERNAME_LENGTH) {
+    throw new Error(`The name must be at most ${USERNAME_LENGTH} letters, digits or symbols, without accents.`)
+  }
+  const at = USERNAME_OFFSETS[image.role]
+  const view = new DataView(image.data)
+  if (at === undefined || at + 0x14 > view.byteLength) return null
+  if (view.getUint32(at - 0x14, true) !== OMEGA_MAGIC || view.getUint32(at + 0x10, true) !== OMEGA_MAGIC) return null
+
+  const data = image.data.slice(0)
+  const field = new Uint8Array(data, at, 16)
+  field.fill(0)
+  field.set(new TextEncoder().encode(username))
+  return { ...image, data }
+}
+
+// ---------------------------------------------------------------------------
+// Official builds, published in the AlphaNumworks/Alpha-Binaries repository.
+// Its GitHub Pages site shares the origin of this one: no CORS needed.
+
+const BINARIES_URL = 'https://alphanumworks.github.io/Alpha-Binaries/'
+
+/**
+ * Expected shape of manifest.json (paths are relative to BINARIES_URL):
  * {
  *   "version": "1.0.0",
  *   "n0110": { "bootloader": "n0110/bootloader.bin",
@@ -325,7 +358,7 @@ function parseDfu(buffer, fileName) {
  */
 export async function loadManifest() {
   try {
-    const response = await fetch('/binaries/manifest.json', { cache: 'no-cache' })
+    const response = await fetch(`${BINARIES_URL}manifest.json`, { cache: 'no-cache' })
     if (!response.ok) return null
     return await response.json()
   } catch {
@@ -333,14 +366,18 @@ export async function loadManifest() {
   }
 }
 
-/** Download the official images for a model ("n0100" | "n0110" | "n0115"). */
-export async function downloadOfficial(manifest, model) {
+/**
+ * Download the official images of a model ("n0100" | "n0110" | "n0115").
+ * @param {string[]} roles  Only these files (those the manifest lists)
+ */
+export async function downloadOfficial(manifest, model, roles) {
   const files = manifest?.[model]
   if (!files) throw new Error(`No official build for ${model.toUpperCase()}`)
 
   const images = []
-  for (const [role, path] of Object.entries(files)) {
-    const url = `/binaries/${path}`
+  for (const role of roles.filter((role) => files[role])) {
+    const path = files[role]
+    const url = new URL(path, BINARIES_URL).href
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Download failed: ${url} (${response.status})`)
     const data = await response.arrayBuffer()

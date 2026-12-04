@@ -66,7 +66,33 @@ main.installer {
   margin-top: 16px;
 }
 
-/* "Change" next to a model the user picked. */
+/* Name written in the installed firmware. */
+.field {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+
+/* display: grid would override the hidden attribute. */
+.field[hidden] {
+  display: none;
+}
+
+.field small {
+  color: var(--muted);
+}
+
+.field input {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Secondary actions shown as links ("Change it", "Connect in recovery mode"). */
 .link-button {
   font: inherit;
   color: var(--accent-strong);
