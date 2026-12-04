@@ -95,10 +95,10 @@ export async function readFirmwareFile(file) {
 
   if (name.endsWith('.tgz') || name.endsWith('.tar.gz')) {
     const tar = await gunzip(file)
-    return expandTar(tar)
+    return expandTar(tar, file.name)
   }
   if (name.endsWith('.tar')) {
-    return expandTar(await file.arrayBuffer())
+    return expandTar(await file.arrayBuffer(), file.name)
   }
   if (name.endsWith('.dfu')) {
     return parseDfu(await file.arrayBuffer(), file.name)
@@ -224,11 +224,17 @@ export function validateImage(image) {
   return { error: 'has an unknown role.' }
 }
 
-async function expandTar(buffer) {
+async function expandTar(buffer, archiveName) {
+  // Binpack entries ("binpack/bootloader.bin") don't name the model, but the
+  // archive does ("binpack-n0115-bootloader-1a2b3c4.tgz").
+  const archiveModel = detectModel(archiveName, new ArrayBuffer(0))
   const images = []
   for (const entry of untar(buffer)) {
     if (entry.name.toLowerCase().endsWith('.sha256')) continue
-    images.push(...(await readFirmwareFile(new File([entry.data], entry.name))))
+    for (const image of await readFirmwareFile(new File([entry.data], entry.name))) {
+      image.model ??= archiveModel
+      images.push(image)
+    }
   }
   return images
 }

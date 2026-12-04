@@ -15,8 +15,8 @@ const INTERNAL_FLASH = 0x08000000
 const MODEL_NAMES = { '0100': 'N0100', '0110': 'N0110', '0115': 'N0115', '0120': 'N0120' }
 // Key of each model in /binaries/manifest.json.
 const OFFICIAL_KEYS = { '0100': 'n0100', '0110': 'n0110', '0115': 'n0115' }
-// USB bcdDevice → model. Epsilon and recent Upsilon builds report the model;
-// Alpha, Omega and older Upsilon builds report 0x0100 on every model.
+// USB bcdDevice → model. Epsilon, recent Upsilon and Alpha (alpha-dev) builds
+// report the model; Omega and older Upsilon/Alpha builds report 0x0100 on every model.
 const BCD_MODELS = { '110': '0110', '115': '0115', '120': '0120' }
 // Models the user picked, per serial number, for calculators that don't tell.
 const CHOSEN_MODELS_KEY = 'alpha-installer.models'
@@ -150,7 +150,7 @@ async function onConnected() {
 
 /**
  * Model of the connected calculator, or null when it could be an N0110 or an
- * N0115: both have the same flash layout, and Alpha, Omega and older Upsilon
+ * N0115: both have the same flash layout, and Omega and older Upsilon/Alpha
  * bootloaders report the same USB version on both.
  */
 function detectDeviceModel(device) {

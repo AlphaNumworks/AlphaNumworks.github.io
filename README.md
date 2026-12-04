@@ -74,15 +74,18 @@ Each model is optional: a model missing from the manifest gets no "Latest Alpha"
 ### N0110 and N0115
 
 Both models have the same flash layout but need different builds. The installer
-reads the model from the USB `bcdDevice` (`0x0110` / `0x0115`); Alpha, Omega and
-older Upsilon bootloaders report `0x0100` on both, so the user picks the model
+reads the model from the USB `bcdDevice` (`0x0110` / `0x0115`), which Epsilon,
+recent Upsilon and Alpha builds from `alpha-dev` report. Omega, older Upsilon and
+older Alpha bootloaders report `0x0100` on both, so the user picks the model
 once per calculator (remembered by serial number).
 
 Files are checked against the model they are built for:
 
 - **Slots**: N0110 builds contain the FCC ID `2ALWP-N0110`, N0115 builds don't.
 - **Bootloaders**: nothing in their content tells them apart, so on an N0115
-  the file name must contain `n0115` (`bootloader.n0115.bin`, `n0115/bootloader.bin`).
+  the file name (or the name of the `.tgz` it comes from) must contain `n0115`
+  (`bootloader.n0115.bin`, `n0115/bootloader.bin`, `binpack-n0115-bootloader-….tgz`).
+
 When `manifest.json` exists, the installer offers "Latest Alpha" by default.
 
 ## Deployment
