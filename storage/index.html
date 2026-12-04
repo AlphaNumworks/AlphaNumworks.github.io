@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Storage · Alpha</title>
+    <meta name="description" content="Browse, download and upload the files on your NumWorks calculator from your browser." />
+    <meta name="theme-color" content="#00BB77" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/install.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="/">
+          <img src="/img/alpha-logo.png" alt="" />
+          Alpha
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="/install/">Install</a>
+          <a href="/storage/" aria-current="page">Storage</a>
+          <a href="/releases/">Releases</a>
+          <a href="https://github.com/AlphaNumworks" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://discord.gg/sd7bU8pAdr" target="_blank" rel="noopener">Discord</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container installer">
+      <h1>Storage</h1>
+      <p class="lead">
+        Download and upload the scripts and files on your calculator.
+        Turn it on, stay on the home screen and plug it in.
+      </p>
+
+      <div id="unsupported" class="notice notice-error" hidden>
+        <strong>Your browser can't talk to the calculator.</strong>
+        This page needs WebUSB, which is only available in Chromium-based desktop browsers:
+        Chrome, Edge, Opera or Brave.
+      </div>
+
+      <section class="panel">
+        <h2 class="panel-title" id="panel-title">Connect your calculator to see its files.</h2>
+        <p class="panel-info" id="device-text">No calculator connected.</p>
+        <button class="btn btn-outline btn-block" id="btn-connect" type="button">Connect</button>
+
+        <div id="browser" hidden>
+          <table class="files">
+            <thead>
+              <tr><th>File</th><th>Size</th><th><span class="sr-only">Actions</span></th></tr>
+            </thead>
+            <tbody id="files-body"></tbody>
+          </table>
+
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="file-input" multiple />
+            <span><strong>Choose files</strong> or drop them here</span>
+            <small>Sent to the calculator right away. A file with the same name is replaced.</small>
+          </label>
+
+          <div class="button-grid">
+            <button class="btn btn-outline" id="btn-zip" type="button">Download all (.zip)</button>
+            <button class="btn btn-outline" id="btn-refresh" type="button">Refresh</button>
+          </div>
+        </div>
+
+        <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <span>Alpha is not affiliated with NumWorks.</span>
+        <nav aria-label="Footer">
+          <a href="https://github.com/AlphaNumworks" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://discord.gg/sd7bU8pAdr" target="_blank" rel="noopener">Discord</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/storage.js"></script>
+  </body>
+</html>

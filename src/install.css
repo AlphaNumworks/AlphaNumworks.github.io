@@ -408,3 +408,29 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Storage page ---------- */
+
+.file-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.remove.download:hover {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.dropzone.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+#browser .dropzone {
+  margin-top: 16px;
+}
+
+/* .btn sets display, which would override [hidden]. */
+.btn[hidden] {
+  display: none;
+}

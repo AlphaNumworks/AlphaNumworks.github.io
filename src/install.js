@@ -11,7 +11,7 @@ import {
   withUsername,
 } from './firmware.js'
 
-const $ = (id) => document.getElementById(id)
+import { $, formatSize, messageOf, saveFile, setStatus, showError } from './ui.js'
 
 const INTERNAL_FLASH = 0x08000000
 const MODEL_NAMES = { '0100': 'N0100', '0110': 'N0110', '0115': 'N0115', '0120': 'N0120' }
@@ -507,17 +507,6 @@ async function dump(region) {
   }
 }
 
-function saveFile(blob, fileName) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
 // ---------------------------------------------------------------------------
 // Rendering
 
@@ -770,46 +759,13 @@ function renderDump() {
 // ---------------------------------------------------------------------------
 // Status
 
-function setStatus(kind, message, id) {
-  const status = $(id)
-  if (!kind) {
-    status.hidden = true
-    return
-  }
-  status.hidden = false
-  status.className = `status ${kind === 'info' ? '' : kind}`
-  status.textContent = message
-}
-
 function clearStatuses() {
   for (const section of SECTIONS) setStatus(null, '', ui(section).status)
-}
-
-/** webdfu often rejects with plain strings rather than Error objects. */
-function messageOf(error) {
-  return typeof error === 'string' ? error : (error?.message ?? String(error))
-}
-
-function showError(error, id) {
-  const message = messageOf(error)
-  let hint = ''
-  if (message.includes('Unable to claim interface')) {
-    hint = ' Another tab or app is using the calculator: close it and try again.'
-  } else if (message.includes('transfer error')) {
-    hint = ' Try another USB cable or port, then reconnect the calculator.'
-  }
-  setStatus('error', `Error: ${message}${hint}`, id)
 }
 
 function formatTiming(bytes, ms) {
   const seconds = ms / 1000
   return `${seconds.toFixed(1)} s, ${formatSize(bytes / seconds)}/s`
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return `${Math.round(bytes)} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
 }
 
 init()

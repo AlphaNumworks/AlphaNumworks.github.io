@@ -19,6 +19,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         install: resolve(import.meta.dirname, 'install/index.html'),
         releases: resolve(import.meta.dirname, 'releases/index.html'),
+        storage: resolve(import.meta.dirname, 'storage/index.html'),
       },
     },
   },
