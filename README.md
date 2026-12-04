@@ -69,7 +69,7 @@ Put the files in `public/binaries/` with a `manifest.json`:
 ```
 
 Each file can have a `<file>.sha256` next to it; it is checked when present.
-Each model is optional: a model missing from the manifest gets no "Latest Alpha".
+Each model is optional: a model missing from the manifest gets no official build.
 
 ### N0110 and N0115
 
@@ -86,7 +86,7 @@ Files are checked against the model they are built for:
   the file name (or the name of the `.tgz` it comes from) must contain `n0115`
   (`bootloader.n0115.bin`, `n0115/bootloader.bin`, `binpack-n0115-bootloader-….tgz`).
 
-When `manifest.json` exists, the installer offers "Latest Alpha" by default.
+When `manifest.json` exists, the installer's "Install slot A / B" buttons use these builds.
 
 ## Deployment
 
