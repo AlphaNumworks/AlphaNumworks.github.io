@@ -6,30 +6,31 @@ import {
   downloadOfficial,
   loadManifest,
   readFirmwareFile,
+  USERNAME_LENGTH,
   validateImage,
+  withUsername,
 } from './firmware.js'
 
 const $ = (id) => document.getElementById(id)
 
 const INTERNAL_FLASH = 0x08000000
 const MODEL_NAMES = { '0100': 'N0100', '0110': 'N0110', '0115': 'N0115', '0120': 'N0120' }
-// Key of each model in /binaries/manifest.json.
+// Key of each model in the Alpha-Binaries manifest.json.
 const OFFICIAL_KEYS = { '0100': 'n0100', '0110': 'n0110', '0115': 'n0115' }
-// USB bcdDevice → model. Epsilon, recent Upsilon and Alpha (alpha-dev) builds
-// report the model; Omega and older Upsilon/Alpha builds report 0x0100 on every model.
+// USB bcdDevice → model. Every bootloader and firmware that runs on an N0115
+// reports 0x0115; older N0110 bootloaders (Omega, Upsilon, Alpha) report 0x0100.
 const BCD_MODELS = { '110': '0110', '115': '0115', '120': '0120' }
-// Models the user picked, per serial number, for calculators that don't tell.
-const CHOSEN_MODELS_KEY = 'alpha-installer.models'
 
 // Regions that can be dumped, per model. The N0115 has the same layout as the N0110.
-const SLOT_DUMPS = [
-  { key: 'A', label: 'Dump slot A', start: 0x90000000, size: 0x400000, suffix: 'A' },
-  { key: 'B', label: 'Dump slot B', start: 0x90400000, size: 0x400000, suffix: 'B' },
+const N0110_DUMPS = [
+  { role: 'slotA', label: 'Dump slot A', start: 0x90000000, size: 0x400000, suffix: 'A' },
+  { role: 'slotB', label: 'Dump slot B', start: 0x90400000, size: 0x400000, suffix: 'B' },
+  { role: 'bootloader', label: 'Dump bootloader', start: 0x08000000, size: 0x10000, suffix: 'bootloader' },
 ]
 const DUMPS = {
-  '0110': SLOT_DUMPS,
-  '0115': SLOT_DUMPS,
-  '0100': [{ key: 'internal', label: 'Dump firmware', start: 0x08000000, size: 0x100000, suffix: 'internal' }],
+  '0110': N0110_DUMPS,
+  '0115': N0110_DUMPS,
+  '0100': [{ role: 'internal', label: 'Dump firmware', start: 0x08000000, size: 0x100000, suffix: 'internal' }],
 }
 
 // Each section of the page has its own buttons, hint, progress bar and status.
@@ -43,18 +44,23 @@ const ui = (section) => ({
 })
 
 const calculator = new Numworks()
+// The chip's own DFU mode (6 + RESET): it only exposes the internal flash.
+const recovery = new Numworks.Recovery()
+let usb = calculator // whichever of the two is connected
 
 const state = {
   connected: false,
-  // "0100" | "0110" | "0115" | "0120" | "????", or null while connected when
-  // the calculator can't tell an N0110 from an N0115 and the user must choose.
+  recovery: false, // connected through the chip's recovery mode
+  // "0100" | "0110" | "0115" | "0120" | "????", or null while connected in
+  // recovery mode, which can't tell an N0110 from an N0115: the user chooses.
   model: null,
   modelChosen: false, // true when the model comes from the user, not the calculator
+  username: '', // written in the installed firmware when set
   internalAvailable: false,
   slots: { slotA: false, slotB: false }, // which slots the current USB mode exposes
   osLabel: '',
   busy: false,
-  rebooting: null, // section that started an install ending with a reboot
+  rebooting: null, // { section, message } of an install ending with a reboot
   manifest: null,
   images: [],
 }
@@ -75,14 +81,20 @@ async function init() {
 
   navigator.usb.addEventListener('disconnect', (event) => {
     calculator.onUnexpectedDisconnect(event, onDisconnected)
+    recovery.onUnexpectedDisconnect(event, onDisconnected)
   })
-  calculator.autoConnect(onConnected)
+  autoConnect()
   render()
 }
 
 function bindUi() {
-  $('btn-connect').addEventListener('click', connect)
+  $('btn-connect').addEventListener('click', () => connect(calculator))
+  $('btn-recovery').addEventListener('click', () => connect(recovery))
   $('btn-change-model').addEventListener('click', () => chooseModel(null))
+  $('username').maxLength = USERNAME_LENGTH
+  $('username').addEventListener('input', (event) => {
+    state.username = event.target.value
+  })
 
   const input = $('file-input')
   input.addEventListener('change', () => {
@@ -107,39 +119,65 @@ function bindUi() {
 // ---------------------------------------------------------------------------
 // Connection
 
-async function connect() {
-  calculator.stopAutoConnect()
-  await calculator.detect(onConnected, (error) => {
-    calculator.autoConnect(onConnected)
-    // The user closed the browser prompt without picking a device.
-    if (error?.name === 'NotFoundError') return
-    showError(error, 'auto-status')
-  })
+function autoConnect() {
+  calculator.autoConnect(() => onConnected(calculator))
+  recovery.autoConnect(() => onConnected(recovery))
 }
 
-async function onConnected() {
+function stopAutoConnect() {
   calculator.stopAutoConnect()
-  const device = calculator.device
+  recovery.stopAutoConnect()
+}
+
+/** @param source  calculator, or recovery for the chip's recovery mode */
+async function connect(source) {
+  stopAutoConnect()
+  await source.detect(
+    () => onConnected(source),
+    (error) => {
+      autoConnect()
+      // The user closed the browser prompt without picking a device.
+      if (error?.name === 'NotFoundError') return
+      showError(error, 'auto-status')
+    },
+  )
+}
+
+async function onConnected(source) {
+  stopAutoConnect()
+  usb = source
+  const device = usb.device
   device.logDebug = () => {}
   device.logInfo = () => {}
+  device.logProgress = () => {}
   speedUpPolling(device)
 
   state.connected = true
+  state.recovery = usb === recovery
   const exposes = (address) => Boolean(device.memoryInfo && device.getSegment(address))
   state.internalAvailable = exposes(INTERNAL_FLASH)
   state.slots = { slotA: exposes(ROLES.slotA.address), slotB: exposes(ROLES.slotB.address) }
-  const model = detectDeviceModel(device)
-  state.modelChosen = model === null
-  state.model = model ?? chosenModels()[device.device_.serialNumber] ?? null
+  state.model = state.recovery ? recoveryModel() : detectDeviceModel(device)
+  state.modelChosen = state.model === null
   state.osLabel = ''
   clearStatuses()
+
+  if (state.recovery) {
+    // The chip's DFU starts in an error state, and has no platform info to read.
+    await device.clearStatus().catch(() => {})
+    render()
+    return
+  }
 
   // Reading platform info talks to the device: block other actions meanwhile,
   // otherwise its SET_ADDRESS commands could interleave with a write.
   state.busy = true
   render()
   try {
-    state.osLabel = describeOs(await calculator.getPlatformInfo())
+    const info = await calculator.getPlatformInfo()
+    state.osLabel = describeOs(info)
+    const username = info?.omega?.user?.trim()
+    if (username && !$('username').value) $('username').value = state.username = username
   } catch {
     // Not fatal: some firmwares/bootloaders don't expose platform info.
   } finally {
@@ -148,50 +186,33 @@ async function onConnected() {
   render()
 }
 
-/**
- * Model of the connected calculator, or null when it could be an N0110 or an
- * N0115: both have the same flash layout, and Omega and older Upsilon/Alpha
- * bootloaders report the same USB version on both.
- */
+/** Model of a calculator connected normally (not in recovery mode). */
 function detectDeviceModel(device) {
   if (!device.memoryInfo) return '????'
   // Checked before getModel(): for an "Upsilon Bootloader", it answers "0110"
-  // without looking at the USB version, even on an N0115.
-  const usb = device.device_
-  const bcd = `${usb.deviceVersionMajor}${usb.deviceVersionMinor}${usb.deviceVersionSubminor}`
+  // without looking at the USB version.
+  const { deviceVersionMajor, deviceVersionMinor, deviceVersionSubminor } = device.device_
+  const bcd = `${deviceVersionMajor}${deviceVersionMinor}${deviceVersionSubminor}`
   if (BCD_MODELS[bcd]) return BCD_MODELS[bcd]
 
   const model = calculator.getModel()
-  if (model === '0110') return null
   // The Omega bootloader can expose a single slot (USB Flash Mode "Slot A" or
-  // "Slot B"): with only 4 MB of external flash, upsilon.js can't name the model.
-  if (model === '????' && !state.internalAvailable && (state.slots.slotA || state.slots.slotB)) return null
+  // "Slot B"), and bootloader update modes only the 64 KB internal flash: upsilon.js
+  // can't name the model. An N0115 would have reported itself above.
+  if (model === '????' && (state.internalAvailable || state.slots.slotA || state.slots.slotB)) return '0110'
   return model
 }
 
-function chosenModels() {
-  try {
-    return JSON.parse(localStorage.getItem(CHOSEN_MODELS_KEY)) ?? {}
-  } catch {
-    return {}
-  }
+/** Model in recovery mode: the chip shows 512 KB on both the N0110 and the N0115. */
+function recoveryModel() {
+  const model = recovery.getModel()
+  return model === '0110' ? null : model
 }
 
-/** Set the model the user picked ("0110" | "0115"), or null to ask again. */
+/** Set the model the user picked in recovery mode ("0110" | "0115"), or null to ask again. */
 function chooseModel(model) {
   if (state.busy || !state.modelChosen) return
   state.model = model
-  const serial = calculator.device?.device_.serialNumber
-  if (serial) {
-    const models = chosenModels()
-    if (model) models[serial] = model
-    else delete models[serial]
-    try {
-      localStorage.setItem(CHOSEN_MODELS_KEY, JSON.stringify(models))
-    } catch {
-      // Private browsing: the choice only lasts until the calculator is unplugged.
-    }
-  }
   clearStatuses()
   render()
 }
@@ -199,18 +220,19 @@ function chooseModel(model) {
 function onDisconnected() {
   const rebootedFrom = state.rebooting
   state.connected = false
+  state.recovery = false
   state.model = null
   state.modelChosen = false
   state.rebooting = null
 
   if (rebootedFrom) {
-    ui(rebootedFrom).progress.hidden = true
-    setStatus('success', 'Done! Alpha is installed and your calculator is restarting.', ui(rebootedFrom).status)
+    ui(rebootedFrom.section).progress.hidden = true
+    setStatus('success', rebootedFrom.message, ui(rebootedFrom.section).status)
   } else if (!state.busy) {
     clearStatuses()
   }
 
-  calculator.autoConnect(onConnected)
+  autoConnect()
   render()
 }
 
@@ -248,13 +270,17 @@ function removeImage(id) {
 
 /** Targets offered for the connected model. */
 function targetsForModel() {
-  return state.model === '0100'
-    ? [{ role: 'internal', label: 'Install Alpha' }]
-    : [
-        { role: 'slotA', label: 'Install slot A' },
-        { role: 'slotB', label: 'Install slot B' },
-      ]
+  if (state.model === '0100') return [{ role: 'internal', label: 'Install Alpha' }]
+  // The bootloader update mode and the recovery mode only expose the internal flash.
+  if (bootloaderOnly()) return [{ role: 'bootloader', label: 'Install bootloader' }]
+  return [
+    { role: 'slotA', label: 'Install slot A' },
+    { role: 'slotB', label: 'Install slot B' },
+  ]
 }
+
+const bootloaderOnly = () =>
+  state.model !== '0100' && state.internalAvailable && !state.slots.slotA && !state.slots.slotB
 
 // Unknown models with external flash are handled like an N0110 elsewhere.
 const officialModel = () => OFFICIAL_KEYS[state.model] ?? 'n0110'
@@ -291,8 +317,9 @@ function checkModel(image) {
  */
 function buildPlan(images, target) {
   if (!state.model) throw new Error('Choose the model of your calculator first.')
-  const allowed = state.model === '0100' ? ['internal'] : ['slotA', 'slotB']
-  if (!allowed.includes(target)) throw new Error(`${ROLES[target].label} does not apply to this calculator.`)
+  if (!targetsForModel().some(({ role }) => role === target)) {
+    throw new Error(`${ROLES[target].label} does not apply to this calculator in this mode.`)
+  }
 
   const writes = images.filter((image) => image.role === target)
   if (writes.length === 0) throw new Error(`No file selected for ${ROLES[target].label}.`)
@@ -300,13 +327,13 @@ function buildPlan(images, target) {
 
   // On N0110/N0115, the bootloader goes in internal flash. It is written last, only
   // once the slot is written and checked, and the calculator reboots after it.
-  if (target !== 'internal' && state.internalAvailable) {
+  if ((target === 'slotA' || target === 'slotB') && state.internalAvailable) {
     const bootloaders = images.filter((image) => image.role === 'bootloader')
     if (bootloaders.length > 1) throw new Error('Several bootloader files are selected: keep only one.')
     writes.push(...bootloaders)
   }
 
-  const device = calculator.device
+  const device = usb.device
   const warnings = []
   for (const image of writes) {
     for (const { error, warning } of [validateImage(image), checkModel(image)]) {
@@ -323,6 +350,15 @@ function buildPlan(images, target) {
       )
     }
   }
+
+  if (state.username) {
+    for (const [index, image] of writes.entries()) {
+      if (image.role === 'bootloader') continue
+      const named = withUsername(image, state.username)
+      if (named) writes[index] = named
+      else warnings.push(`${image.name} has no place for a name: “${state.username}” will not be shown.`)
+    }
+  }
   return { writes, warnings }
 }
 
@@ -333,7 +369,7 @@ async function install(target, section) {
   render()
 
   const { progress, bar, status } = ui(section)
-  const device = calculator.device
+  const device = usb.device
   progress.hidden = false
   bar.style.width = '0%'
   const onProgress = (done, total) => {
@@ -345,7 +381,9 @@ async function install(target, section) {
     let images = state.images
     if (section === 'auto') {
       setStatus('info', 'Downloading Alpha…', status)
-      images = await downloadOfficial(state.manifest, officialModel())
+      // The bootloader comes with a slot only when the calculator exposes both.
+      const withBootloader = (target === 'slotA' || target === 'slotB') && state.internalAvailable
+      images = await downloadOfficial(state.manifest, officialModel(), withBootloader ? [target, 'bootloader'] : [target])
     }
 
     const { writes, warnings } = buildPlan(images, target)
@@ -356,6 +394,11 @@ async function install(target, section) {
     }
 
     const rebootsAtEnd = addressOf(writes.at(-1)) === INTERNAL_FLASH
+    const doneMessage =
+      target === 'bootloader'
+        ? 'Done! The bootloader is installed and your calculator is restarting. ' +
+          'To install Alpha, open Installer → Slots on the calculator and connect it again.'
+        : 'Done! Alpha is installed and your calculator is restarting.'
     const startedAt = performance.now()
     const labels = { erase: 'Erasing', write: 'Writing', verify: 'Checking', leave: 'Restarting after' }
 
@@ -363,7 +406,7 @@ async function install(target, section) {
       current = image
       const leave = index === writes.length - 1 && rebootsAtEnd
       const step = `${image.name} (${index + 1}/${writes.length}, ${formatSize(image.data.byteLength)})`
-      await flash(device, calculator.transferSize, addressOf(image), image.data, {
+      await flash(device, usb.transferSize, addressOf(image), image.data, {
         eraseLength: image.eraseLength,
         // The bootloader is small and critical: check all of it before rebooting.
         verify: image.role === 'bootloader' ? 'full' : 'sample',
@@ -371,7 +414,7 @@ async function install(target, section) {
         onProgress,
         onPhase: (phase) => {
           // Set before the reboot command: the disconnect event can arrive before flash() returns.
-          if (phase === 'leave') state.rebooting = section
+          if (phase === 'leave') state.rebooting = { section, message: doneMessage }
           bar.style.width = '0%'
           setStatus('info', `${labels[phase]} ${step}…`, status)
         },
@@ -421,7 +464,7 @@ async function install(target, section) {
 async function dump(region) {
   if (state.busy || !state.connected) return
   const { progress, bar, status } = ui('dump')
-  const device = calculator.device
+  const device = usb.device
   const end = region.start + region.size - 1
   if (!device.getSegment(region.start) || !device.getSegment(end)) {
     showError(`This calculator does not expose 0x${region.start.toString(16)}–0x${end.toString(16)} for reading.`, status)
@@ -436,17 +479,16 @@ async function dump(region) {
 
   try {
     setStatus('info', 'Reading the calculator… (USB reads top out around 60 KB/s)', status)
-    const data = await readRegion(device, calculator.transferSize, region, (done, total) => {
+    const data = await readRegion(device, usb.transferSize, region, (done, total) => {
       bar.style.width = `${Math.min(100, (done / total) * 100)}%`
       setStatus('info', `Reading… ${formatSize(done)}`, status)
     })
 
     // Only save something the installer would accept back.
-    const role = region.key === 'internal' ? 'internal' : `slot${region.key}`
+    const { role } = region
     const { error } = validateImage({ name: 'dump', data, eraseLength: data.byteLength, role, fixedAddress: null })
     if (error) {
-      const where = region.key === 'internal' ? 'The calculator' : `Slot ${region.key}`
-      throw new Error(`${where} does not contain a firmware that can be reinstalled (${error}). Nothing was saved.`)
+      throw new Error(`Nothing was saved: what ${ROLES[role].label} holds ${error.replace(/\.$/, '')} and could not be reinstalled.`)
     }
 
     // Named so the file is recognised again when added to "Install your own files".
@@ -495,6 +537,10 @@ function renderDevice() {
   const change = $('model-change')
   change.hidden = !state.connected || !state.modelChosen || !state.model
   $('btn-change-model').disabled = state.busy
+  $('recovery-link').hidden = state.connected || !('usb' in navigator)
+  // The name goes in Alpha itself, not in the bootloader.
+  $('username-field').hidden = !state.connected || !state.model || bootloaderOnly() || state.model === '0120'
+  $('username').disabled = state.busy
 
   if (!state.connected) {
     title.textContent = 'Connect your calculator to install Alpha.'
@@ -508,9 +554,12 @@ function renderDevice() {
     ? 'Is your calculator an N0110 or an N0115?'
     : state.model === '0100'
       ? 'Install Alpha on your N0100.'
-      : 'Choose a slot to install Alpha.'
+      : bootloaderOnly()
+        ? 'Install the Alpha bootloader.'
+        : 'Choose a slot to install Alpha.'
   const modelLabel = state.model ? (MODEL_NAMES[state.model] ?? 'unknown') : 'N0110 or N0115'
   const parts = [`Model: ${modelLabel}${state.model && state.modelChosen ? ' (your choice)' : ''}`]
+  if (state.recovery) parts.push('Recovery mode')
   if (state.osLabel) parts.push(state.osLabel)
   if (!state.model || state.model === '0110' || state.model === '0115') parts.push(`Access: ${slotAccessLabel()}`)
   info.textContent = parts.join(' | ')
@@ -530,7 +579,7 @@ function renderModelChoice(actions, hint) {
     actions.append(button)
   }
   hint.textContent =
-    'Your bootloader reports the same thing on both models, and they need different builds of Alpha. ' +
+    'In recovery mode, both models look the same, and they need different bootloaders. ' +
     'The model is written on the back of your calculator, at the bottom.'
 }
 
@@ -587,6 +636,7 @@ function renderFiles() {
 
 function slotAccessLabel() {
   const { slotA, slotB } = state.slots
+  if (!slotA && !slotB && state.internalAvailable) return 'bootloader only'
   const slots = slotA && slotB ? 'slots A and B' : slotA ? 'slot A only' : slotB ? 'slot B only' : 'no slot'
   return state.internalAvailable ? `${slots} + bootloader` : slots
 }
@@ -627,7 +677,7 @@ function renderInstall(section) {
   const official = state.manifest?.[officialModel()]
   const has = (role) =>
     section === 'auto' ? Boolean(official?.[role]) : state.images.some((image) => image.role === role)
-  const reachable = (role) => role === 'internal' || state.slots[role]
+  const reachable = (role) => role === 'internal' || role === 'bootloader' || state.slots[role]
 
   for (const { role, label } of targets) {
     const button = document.createElement('button')
@@ -660,6 +710,7 @@ function installHint(section, targets, has) {
 
 function slotHint(has) {
   if (state.model === '0100') return 'Alpha will replace the current firmware.'
+  if (bootloaderOnly()) return 'Only the bootloader is written: both slots are kept.'
   if (!state.internalAvailable) return 'Only the selected slot is written; the other slot and the bootloader are kept.'
   if (!has('bootloader')) {
     return 'Only the selected slot is written. Your calculator must already have an Alpha, Upsilon or Omega bootloader.'
@@ -688,7 +739,7 @@ function renderDump() {
     return
   }
 
-  const device = calculator.device
+  const device = usb.device
   const reachable = (region) =>
     Boolean(device?.memoryInfo && device.getSegment(region.start) && device.getSegment(region.start + region.size - 1))
 
@@ -702,14 +753,17 @@ function renderDump() {
     actions.append(button)
   }
 
-  const missing = regions.filter((region) => !reachable(region))
-  if (state.model !== '0100' && missing.length) {
-    hint.textContent = slotModeHint(missing.map((region) => `slot${region.key}`))
+  const missingSlots = regions
+    .filter((region) => !reachable(region) && (region.role === 'slotA' || region.role === 'slotB'))
+    .map((region) => region.role)
+  if (state.model === '0100') {
+    hint.textContent = 'Save the current firmware as a .bin file.'
+  } else if (missingSlots.length) {
+    hint.textContent = slotModeHint(missingSlots)
   } else {
     hint.textContent =
-      state.model === '0100'
-        ? 'Save the current firmware as a .bin file.'
-        : 'Save the firmware of a slot as a .bin file you can reinstall later.'
+      'Save the firmware of a slot as a .bin file you can reinstall later. ' +
+      'To dump the bootloader, use Installer → Bootloader on the Alpha/Upsilon bootloader.'
   }
 }
 

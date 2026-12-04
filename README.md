@@ -9,21 +9,24 @@ served at <https://alphanumworks.github.io>.
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # outputs to dist/
+npm test         # unit tests (Node's test runner)
 ```
 
 The installer uses WebUSB, so it only works in Chromium-based browsers
 (Chrome, Edge, Opera, Brave) over HTTPS or `localhost`.
 
-It works with the Alpha/Upsilon bootloader (Installer → Slots) and the Omega
-bootloader (4 + RESET, any USB Flash Mode), and accepts Alpha, Upsilon and
-Omega files (`epsilon.onboarding.A.bin`, `epsilon.A.n0110.bin`, binpacks, `.dfu`).
+It works with the Alpha/Upsilon bootloader (Installer → Slots, or Installer →
+Bootloader to install only the bootloader), the Omega bootloader (4 + RESET, any
+USB Flash Mode) and the chip's recovery mode (6 + RESET, "Connect in recovery
+mode"). It accepts Alpha, Upsilon and Omega files (`epsilon.onboarding.A.bin`,
+`epsilon.A.n0110.bin`, binpacks, `.dfu`).
 
 ## Structure
 
 - `index.html` — home page
 - `install/index.html` — web installer (WebDFU, via [upsilon.js](https://github.com/UpsilonNumworks/upsilon.js))
-- `src/firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files
-- `public/binaries/` — official builds served by the site (empty for now)
+- `src/firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files, writes the username
+- `src/dfu.js` — fast DFU writes with a read-back check, and dumps
 
 ## Editing the features
 
@@ -49,7 +52,11 @@ clear message if a file has a missing field, an unknown status or a bad handle.
 
 ## Publishing official builds
 
-Put the files in `public/binaries/` with a `manifest.json`:
+Official builds live in the
+[Alpha-Binaries](https://github.com/AlphaNumworks/Alpha-Binaries) repository,
+served by its GitHub Pages site (`https://alphanumworks.github.io/Alpha-Binaries/`,
+the same origin as this site). It holds the latest build only, with a
+`manifest.json` at its root (paths are relative to it):
 
 ```json
 {
@@ -70,14 +77,16 @@ Put the files in `public/binaries/` with a `manifest.json`:
 
 Each file can have a `<file>.sha256` next to it; it is checked when present.
 Each model is optional: a model missing from the manifest gets no official build.
+The installer downloads only the files an install needs: the slot, plus the
+bootloader when the calculator exposes it.
 
 ### N0110 and N0115
 
-Both models have the same flash layout but need different builds. The installer
-reads the model from the USB `bcdDevice` (`0x0110` / `0x0115`), which Epsilon,
-recent Upsilon and Alpha builds from `alpha-dev` report. Omega, older Upsilon and
-older Alpha bootloaders report `0x0100` on both, so the user picks the model
-once per calculator (remembered by serial number).
+Both models have the same flash layout but need different builds. Every
+bootloader and firmware that runs on an N0115 reports `0x0115` in the USB
+`bcdDevice`; a calculator that doesn't is an N0110 (older bootloaders report
+`0x0100`). Only the chip's recovery mode can't tell them apart (it shows 512 KB
+of internal flash on both): there, the user picks the model.
 
 Files are checked against the model they are built for:
 
@@ -87,6 +96,23 @@ Files are checked against the model they are built for:
   (`bootloader.n0115.bin`, `n0115/bootloader.bin`, `binpack-n0115-bootloader-….tgz`).
 
 When `manifest.json` exists, the installer's "Install slot A / B" buttons use these builds.
+
+### Bootloader
+
+The Alpha bootloader exposes either the slots (Installer → Slots) or itself
+(Installer → Bootloader), never both. The installer adds the bootloader to a
+slot install only when both are exposed (first install from an older firmware,
+Omega's "Slot A & B" mode). Otherwise, "Install bootloader" appears when only
+the bootloader is exposed: in Installer → Bootloader, or in the chip's recovery
+mode, which brings back a calculator that no longer starts.
+
+### Username
+
+The name typed in the installer is written in the firmware before it is
+flashed, in the 16-byte field of its Omega header (15 characters, plain ASCII):
+`0x1003C` in a slot, `0x1F8` in an N0100 firmware, between two `0xDEADBEEF`
+magics. A firmware without that header (the official one) is installed unnamed.
+The field is pre-filled with the name already on the calculator.
 
 ## Deployment
 
