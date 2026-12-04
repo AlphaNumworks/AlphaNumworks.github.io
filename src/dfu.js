@@ -220,11 +220,12 @@ async function sizeFromHeader(device, transferSize, region) {
 
 /**
  * Read the part of a region that holds data.
- * @param {{ key: string, start: number, size: number }} region  key 'internal' reads it whole
+ * @param {{ role: string, start: number, size: number }} region  read whole unless it is a slot
  */
 export async function readRegion(device, transferSize, region, onProgress = () => {}) {
   device.logProgress = () => {}
-  const known = region.key === 'internal' ? region.size : await sizeFromHeader(device, transferSize, region)
+  const isSlot = region.role === 'slotA' || region.role === 'slotB'
+  const known = isSlot ? await sizeFromHeader(device, transferSize, region) : region.size
   const limit = known ?? region.size
   const chunks = []
   let erasedRun = 0

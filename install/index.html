@@ -49,7 +49,16 @@
         </p>
         <p class="panel-info" id="auto-hint" hidden></p>
 
+        <label class="field" id="username-field" hidden>
+          <span>Your name on the calculator <small>(optional)</small></span>
+          <input type="text" id="username" autocomplete="off" spellcheck="false" />
+        </label>
+
         <button class="btn btn-outline btn-block" id="btn-connect" type="button">Connect</button>
+        <p class="panel-info" id="recovery-link">
+          Calculator won't start, or no bootloader?
+          <button class="link-button" id="btn-recovery" type="button">Connect in recovery mode</button>
+        </p>
         <div class="button-grid" id="auto-actions"></div>
         <div class="progress" id="auto-progress" hidden><div class="progress-bar" id="auto-progress-bar"></div></div>
         <div id="auto-status" class="status" role="status" aria-live="polite" hidden></div>
@@ -66,6 +75,7 @@
                   Shortcut: hold <kbd>4</kbd> while pressing <kbd>RESET</kbd>, then press <kbd>1</kbd>.
                 </li>
                 <li>Plug the calculator in.</li>
+                <li>To install or dump only the bootloader, press <kbd>2</kbd> (<em>Bootloader</em>) instead of <kbd>1</kbd>.</li>
               </ol>
             </details>
             <details name="howto">
@@ -85,10 +95,20 @@
                 <li>Turn the calculator on and plug it in. This model has no bootloader or slots.</li>
               </ol>
             </details>
+            <details name="howto">
+              <summary>Recovery mode (the calculator won't start)</summary>
+              <ol>
+                <li>Hold <kbd>6</kbd> and press <kbd>RESET</kbd> on the back: the screen stays black.</li>
+                <li>Plug the calculator in, press <em>Connect in recovery mode</em> and select <em>STM32 BOOTLOADER</em>.</li>
+                <li>
+                  N0110 or N0115: install the bootloader, then install Alpha in a slot from its menu.
+                  N0100: install Alpha directly.
+                </li>
+              </ol>
+            </details>
           </div>
           <p class="fold-text">
             Then press <em>Connect</em> and select <em>NumWorks Calculator</em>.
-            Don't use <kbd>6</kbd>&nbsp;+&nbsp;<kbd>RESET</kbd>: that is the chip's recovery mode, which this installer doesn't use.
             Coming from the official firmware? Follow the
             <a href="https://guide.getomega.dev/docs/cfw/upsilon" target="_blank" rel="noopener">Omega guide</a> first.
             An N0115 must be unlocked with a hardware tool before it can run Alpha.
