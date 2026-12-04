@@ -1,4 +1,11 @@
+# Node
 node_modules/
 dist/
+
+# Logs or idk what
 .DS_Store
 *.log
+
+# IDE Folders
+.vscode/
+.idea/
