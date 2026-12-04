@@ -13,13 +13,22 @@ const $ = (id) => document.getElementById(id)
 
 const INTERNAL_FLASH = 0x08000000
 const MODEL_NAMES = { '0100': 'N0100', '0110': 'N0110', '0115': 'N0115', '0120': 'N0120' }
+// Key of each model in /binaries/manifest.json.
+const OFFICIAL_KEYS = { '0100': 'n0100', '0110': 'n0110', '0115': 'n0115' }
+// USB bcdDevice → model. Epsilon, recent Upsilon and Alpha (alpha-dev) builds
+// report the model; Omega and older Upsilon/Alpha builds report 0x0100 on every model.
+const BCD_MODELS = { '110': '0110', '115': '0115', '120': '0120' }
+// Models the user picked, per serial number, for calculators that don't tell.
+const CHOSEN_MODELS_KEY = 'alpha-installer.models'
 
-// Regions that can be dumped, per model.
+// Regions that can be dumped, per model. The N0115 has the same layout as the N0110.
+const SLOT_DUMPS = [
+  { key: 'A', label: 'Dump slot A', start: 0x90000000, size: 0x400000, suffix: 'A' },
+  { key: 'B', label: 'Dump slot B', start: 0x90400000, size: 0x400000, suffix: 'B' },
+]
 const DUMPS = {
-  '0110': [
-    { key: 'A', label: 'Dump slot A', start: 0x90000000, size: 0x400000, suffix: 'A' },
-    { key: 'B', label: 'Dump slot B', start: 0x90400000, size: 0x400000, suffix: 'B' },
-  ],
+  '0110': SLOT_DUMPS,
+  '0115': SLOT_DUMPS,
   '0100': [{ key: 'internal', label: 'Dump firmware', start: 0x08000000, size: 0x100000, suffix: 'internal' }],
 }
 
@@ -37,7 +46,10 @@ const calculator = new Numworks()
 
 const state = {
   connected: false,
-  model: null, // "0100" | "0110" | "0115" | "0120" | "????"
+  // "0100" | "0110" | "0115" | "0120" | "????", or null while connected when
+  // the calculator can't tell an N0110 from an N0115 and the user must choose.
+  model: null,
+  modelChosen: false, // true when the model comes from the user, not the calculator
   internalAvailable: false,
   slots: { slotA: false, slotB: false }, // which slots the current USB mode exposes
   osLabel: '',
@@ -70,6 +82,7 @@ async function init() {
 
 function bindUi() {
   $('btn-connect').addEventListener('click', connect)
+  $('btn-change-model').addEventListener('click', () => chooseModel(null))
 
   const input = $('file-input')
   input.addEventListener('change', () => {
@@ -112,15 +125,12 @@ async function onConnected() {
   speedUpPolling(device)
 
   state.connected = true
-  state.model = device.memoryInfo ? calculator.getModel() : '????'
   const exposes = (address) => Boolean(device.memoryInfo && device.getSegment(address))
   state.internalAvailable = exposes(INTERNAL_FLASH)
   state.slots = { slotA: exposes(ROLES.slotA.address), slotB: exposes(ROLES.slotB.address) }
-  // The Omega bootloader can expose a single slot (USB Flash Mode "Slot A" or
-  // "Slot B"): with only 4 MB of external flash, upsilon.js can't name the model.
-  if (state.model === '????' && !state.internalAvailable && (state.slots.slotA || state.slots.slotB)) {
-    state.model = '0110'
-  }
+  const model = detectDeviceModel(device)
+  state.modelChosen = model === null
+  state.model = model ?? chosenModels()[device.device_.serialNumber] ?? null
   state.osLabel = ''
   clearStatuses()
 
@@ -138,10 +148,59 @@ async function onConnected() {
   render()
 }
 
+/**
+ * Model of the connected calculator, or null when it could be an N0110 or an
+ * N0115: both have the same flash layout, and Omega and older Upsilon/Alpha
+ * bootloaders report the same USB version on both.
+ */
+function detectDeviceModel(device) {
+  if (!device.memoryInfo) return '????'
+  // Checked before getModel(): for an "Upsilon Bootloader", it answers "0110"
+  // without looking at the USB version, even on an N0115.
+  const usb = device.device_
+  const bcd = `${usb.deviceVersionMajor}${usb.deviceVersionMinor}${usb.deviceVersionSubminor}`
+  if (BCD_MODELS[bcd]) return BCD_MODELS[bcd]
+
+  const model = calculator.getModel()
+  if (model === '0110') return null
+  // The Omega bootloader can expose a single slot (USB Flash Mode "Slot A" or
+  // "Slot B"): with only 4 MB of external flash, upsilon.js can't name the model.
+  if (model === '????' && !state.internalAvailable && (state.slots.slotA || state.slots.slotB)) return null
+  return model
+}
+
+function chosenModels() {
+  try {
+    return JSON.parse(localStorage.getItem(CHOSEN_MODELS_KEY)) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/** Set the model the user picked ("0110" | "0115"), or null to ask again. */
+function chooseModel(model) {
+  if (state.busy || !state.modelChosen) return
+  state.model = model
+  const serial = calculator.device?.device_.serialNumber
+  if (serial) {
+    const models = chosenModels()
+    if (model) models[serial] = model
+    else delete models[serial]
+    try {
+      localStorage.setItem(CHOSEN_MODELS_KEY, JSON.stringify(models))
+    } catch {
+      // Private browsing: the choice only lasts until the calculator is unplugged.
+    }
+  }
+  clearStatuses()
+  render()
+}
+
 function onDisconnected() {
   const rebootedFrom = state.rebooting
   state.connected = false
   state.model = null
+  state.modelChosen = false
   state.rebooting = null
 
   if (rebootedFrom) {
@@ -197,13 +256,41 @@ function targetsForModel() {
       ]
 }
 
-const officialModel = () => (state.model === '0100' ? 'n0100' : 'n0110')
+// Unknown models with external flash are handled like an N0110 elsewhere.
+const officialModel = () => OFFICIAL_KEYS[state.model] ?? 'n0110'
+
+/**
+ * Check that an image is built for the connected model. A firmware built for
+ * the N0110 doesn't power the N0115 external flash and lacks the drivers of
+ * its newer screens; the other way round, the battery level is wrong.
+ * @returns {{ error?: string, warning?: string }}
+ */
+function checkModel(image) {
+  const model = state.model
+  if (!MODEL_NAMES[model]) return {} // unknown calculator: nothing to compare with
+  if (image.model && image.model !== model) {
+    return { error: `is built for the ${MODEL_NAMES[image.model]}, not the ${MODEL_NAMES[model]}.` }
+  }
+  if (image.model || model === '0100') return {}
+  if (model === '0115' && image.role === 'bootloader') {
+    // Nothing in a bootloader's content tells which model it is built for.
+    return {
+      error:
+        'may not be built for the N0115: only a bootloader whose file name contains “n0115” can be installed on this model.',
+    }
+  }
+  if (model === '0110' && (image.role === 'slotA' || image.role === 'slotB')) {
+    return { warning: 'does not look like an N0110 firmware: it may be built for the N0115.' }
+  }
+  return {}
+}
 
 /**
  * Build and check the list of writes for a target ("slotA" | "slotB" | "internal").
  * @returns {{ writes: object[], warnings: string[] }}
  */
 function buildPlan(images, target) {
+  if (!state.model) throw new Error('Choose the model of your calculator first.')
   const allowed = state.model === '0100' ? ['internal'] : ['slotA', 'slotB']
   if (!allowed.includes(target)) throw new Error(`${ROLES[target].label} does not apply to this calculator.`)
 
@@ -211,7 +298,7 @@ function buildPlan(images, target) {
   if (writes.length === 0) throw new Error(`No file selected for ${ROLES[target].label}.`)
   if (writes.length > 1) throw new Error(`Several files are selected for ${ROLES[target].label}: keep only one.`)
 
-  // On N0110, the bootloader goes in internal flash. It is written last, only
+  // On N0110/N0115, the bootloader goes in internal flash. It is written last, only
   // once the slot is written and checked, and the calculator reboots after it.
   if (target !== 'internal' && state.internalAvailable) {
     const bootloaders = images.filter((image) => image.role === 'bootloader')
@@ -222,9 +309,10 @@ function buildPlan(images, target) {
   const device = calculator.device
   const warnings = []
   for (const image of writes) {
-    const { error, warning } = validateImage(image)
-    if (error) throw new Error(`${image.name} ${error}`)
-    if (warning) warnings.push(`${image.name} ${warning}`)
+    for (const { error, warning } of [validateImage(image), checkModel(image)]) {
+      if (error) throw new Error(`${image.name} ${error}`)
+      if (warning) warnings.push(`${image.name} ${warning}`)
+    }
 
     const start = addressOf(image)
     if (!isWritableRange(device, start, image.eraseLength)) {
@@ -404,6 +492,10 @@ function renderDevice() {
   const info = $('device-text')
   const button = $('btn-connect')
 
+  const change = $('model-change')
+  change.hidden = !state.connected || !state.modelChosen || !state.model
+  $('btn-change-model').disabled = state.busy
+
   if (!state.connected) {
     title.textContent = 'Connect your calculator to install Alpha.'
     info.textContent = 'No calculator connected.'
@@ -412,13 +504,34 @@ function renderDevice() {
     return
   }
 
-  title.textContent = state.model === '0100' ? 'Install Alpha on your N0100.' : 'Choose a slot to install Alpha.'
-  const parts = [`Model: ${MODEL_NAMES[state.model] ?? 'unknown'}`]
+  title.textContent = !state.model
+    ? 'Is your calculator an N0110 or an N0115?'
+    : state.model === '0100'
+      ? 'Install Alpha on your N0100.'
+      : 'Choose a slot to install Alpha.'
+  const modelLabel = state.model ? (MODEL_NAMES[state.model] ?? 'unknown') : 'N0110 or N0115'
+  const parts = [`Model: ${modelLabel}${state.model && state.modelChosen ? ' (your choice)' : ''}`]
   if (state.osLabel) parts.push(state.osLabel)
-  if (state.model === '0110') parts.push(`Access: ${slotAccessLabel()}`)
+  if (!state.model || state.model === '0110' || state.model === '0115') parts.push(`Access: ${slotAccessLabel()}`)
   info.textContent = parts.join(' | ')
   button.textContent = 'Connected'
   button.disabled = true
+}
+
+/** Buttons to pick the model, shown when the calculator doesn't tell. */
+function renderModelChoice(actions, hint) {
+  for (const model of ['0110', '0115']) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'btn btn-outline'
+    button.textContent = `It's an ${MODEL_NAMES[model]}`
+    button.disabled = state.busy
+    button.addEventListener('click', () => chooseModel(model))
+    actions.append(button)
+  }
+  hint.textContent =
+    'Your bootloader reports the same thing on both models, and they need different builds of Alpha. ' +
+    'The model is written on the back of your calculator, at the bottom.'
 }
 
 function renderFiles() {
@@ -431,6 +544,13 @@ function renderFiles() {
 
       const name = document.createElement('td')
       name.textContent = image.name
+      if (image.model) {
+        const model = document.createElement('small')
+        model.className = 'file-model'
+        model.textContent = MODEL_NAMES[image.model]
+        model.title = `Built for the ${MODEL_NAMES[image.model]}`
+        name.append(' ', model)
+      }
 
       const size = document.createElement('td')
       size.textContent = formatSize(image.data.byteLength)
@@ -493,8 +613,13 @@ function renderInstall(section) {
     hint.hidden = section === 'auto'
     return
   }
-  if (state.model === '0115' || state.model === '0120') {
-    hint.textContent = `The ${MODEL_NAMES[state.model]} is not supported yet. Alpha runs on the N0100 and N0110.`
+  if (!state.model) {
+    if (section === 'auto') renderModelChoice(actions, hint)
+    else hint.textContent = 'Choose the model of your calculator above first.'
+    return
+  }
+  if (state.model === '0120') {
+    hint.textContent = 'The N0120 is not supported yet. Alpha runs on the N0100, N0110 and N0115.'
     return
   }
 
@@ -521,9 +646,11 @@ function renderInstall(section) {
 function installHint(section, targets, has) {
   if (state.busy) return 'Busy — keep the calculator plugged in.'
   if (!targets.some(({ role }) => has(role))) {
-    return section === 'auto'
-      ? 'No official Alpha build is published yet: use “Custom” below to install your own files.'
-      : `Add a file for ${targets.map(({ role }) => ROLES[role].label).join(' or ')}.`
+    if (section === 'custom') return `Add a file for ${targets.map(({ role }) => ROLES[role].label).join(' or ')}.`
+    const model = MODEL_NAMES[state.model]
+    return state.manifest && model
+      ? `No official Alpha build for the ${model} is published yet: use “Custom” below to install your own files.`
+      : 'No official Alpha build is published yet: use “Custom” below to install your own files.'
   }
   if (section === 'auto' && state.manifest?.version) {
     return `Alpha ${state.manifest.version}. ${slotHint(has)}`
@@ -546,6 +673,11 @@ function renderDump() {
 
   if (!state.connected) {
     hint.textContent = 'Connect your calculator above first.'
+    return
+  }
+  if (!state.model) {
+    // The dump is named after the model, so that it can't be reinstalled on the wrong one.
+    hint.textContent = 'Choose the model of your calculator above first.'
     return
   }
 
