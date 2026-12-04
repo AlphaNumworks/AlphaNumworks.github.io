@@ -88,7 +88,7 @@ Put the files in `public/binaries/` with a `manifest.json`:
 ```
 
 Each file can have a `<file>.sha256` next to it; it is checked when present.
-When `manifest.json` exists, the installer's "Install slot A / B" buttons use these builds.
+When `manifest.json` exists, the installer offers "Latest Alpha" by default.
 
 ## Deployment
 
