@@ -1,0 +1,110 @@
+/* Releases page */
+
+main.releases {
+  max-width: 760px;
+  padding-top: 56px;
+  padding-bottom: 72px;
+}
+
+.releases h1 {
+  font-size: 2.2rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+
+.lead {
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+.release {
+  padding: 32px 0;
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: 16px;
+}
+
+.release:last-of-type {
+  border-bottom: none;
+}
+
+.release h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.4rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 4px;
+}
+
+.release h2 a {
+  color: var(--text);
+}
+
+.release-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 16px;
+}
+
+.release-notes {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.release-notes li {
+  margin: 4px 0;
+}
+
+/* Labelled changes: no bullet, the label lines items up instead. */
+.release-notes ul:has(> .change) {
+  list-style: none;
+  padding-left: 0;
+}
+
+.release-notes .change {
+  position: relative;
+  padding-left: 52px;
+  margin: 8px 0;
+}
+
+.release-notes .change > .label {
+  position: absolute;
+  left: 0;
+  top: 0.25em;
+}
+
+.label {
+  display: inline-block;
+  width: 40px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 5px;
+  padding: 2px 0;
+}
+
+.label-add {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.label-chg {
+  color: #2f6fd6;
+  background: #e8f0fd;
+}
+
+.label-fix {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.release-notes strong {
+  color: var(--text);
+}
+
+.release-empty {
+  color: var(--muted);
+  padding: 32px 0;
+}
