@@ -286,29 +286,14 @@ const bootloaderOnly = () =>
 const officialModel = () => OFFICIAL_KEYS[state.model] ?? 'n0110'
 
 /**
- * Check that an image is built for the connected model. A firmware built for
- * the N0110 doesn't power the N0115 external flash and lacks the drivers of
- * its newer screens; the other way round, the battery level is wrong.
- * @returns {{ error?: string, warning?: string }}
+ * Refuse an image known to be built for another model (N0110 FCC ID in a slot,
+ * or another model named in the file name). A file that names no model is trusted.
+ * @returns {{ error?: string }}
  */
 function checkModel(image) {
   const model = state.model
-  if (!MODEL_NAMES[model]) return {} // unknown calculator: nothing to compare with
-  if (image.model && image.model !== model) {
-    return { error: `is built for the ${MODEL_NAMES[image.model]}, not the ${MODEL_NAMES[model]}.` }
-  }
-  if (image.model || model === '0100') return {}
-  if (model === '0115' && image.role === 'bootloader') {
-    // Nothing in a bootloader's content tells which model it is built for.
-    return {
-      error:
-        'may not be built for the N0115: only a bootloader whose file name contains “n0115” can be installed on this model.',
-    }
-  }
-  if (model === '0110' && (image.role === 'slotA' || image.role === 'slotB')) {
-    return { warning: 'does not look like an N0110 firmware: it may be built for the N0115.' }
-  }
-  return {}
+  if (!MODEL_NAMES[model] || !image.model || image.model === model) return {}
+  return { error: `is built for the ${MODEL_NAMES[image.model]}, not the ${MODEL_NAMES[model]}.` }
 }
 
 /**

@@ -112,12 +112,10 @@ bootloader and firmware that runs on an N0115 reports `0x0115` in the USB
 `0x0100`). Only the chip's recovery mode can't tell them apart (it shows 512 KB
 of internal flash on both): there, the user picks the model.
 
-Files are checked against the model they are built for:
-
-- **Slots**: N0110 builds contain the FCC ID `2ALWP-N0110`, N0115 builds don't.
-- **Bootloaders**: nothing in their content tells them apart, so on an N0115
-  the file name (or the name of the `.tgz` it comes from) must contain `n0115`
-  (`bootloader.n0115.bin`, `n0115/bootloader.bin`, `binpack-n0115-bootloader-….tgz`).
+A file is refused only when it is known to be built for another model: an
+N0110 slot (it contains the FCC ID `2ALWP-N0110`, N0115 builds don't), or a
+file whose name (or the name of the `.tgz` it comes from) names another model.
+A file that names no model is trusted.
 
 When `manifest.json` exists, the installer's "Install slot A / B" buttons use these builds.
 
