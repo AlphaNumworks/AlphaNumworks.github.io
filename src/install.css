@@ -83,7 +83,8 @@ main.installer {
   color: var(--muted);
 }
 
-.field input {
+.field input,
+.field select {
   font: inherit;
   padding: 6px 10px;
   border: 1px solid var(--border);

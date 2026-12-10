@@ -169,22 +169,41 @@ async function check(device, transferSize, address, data, mode, onProgress) {
 
   const total = blocks.length
   let done = 0
+  let evicted = false
   onProgress(0, total)
   for (const run of runs) {
     const offset = run.start * transferSize
     const length = Math.min(run.end * transferSize, expected.length) - offset
-    device.startAddress = address + offset
-    const actual = new Uint8Array(await (await device.do_upload(transferSize, length)).arrayBuffer())
-    for (let i = 0; i < length; i++) {
-      if (actual[i] !== expected[offset + i]) {
-        throw new VerifyError(
-          `Verification failed at ${hex(address + offset + i)}: the calculator did not store the expected data.`,
-        )
-      }
+    const firstMismatch = async () => {
+      const actual = new Uint8Array(await readBytes(device, transferSize, address + offset, length))
+      for (let i = 0; i < length; i++) if (actual[i] !== expected[offset + i]) return i
+      return -1
+    }
+    let mismatch = await firstMismatch()
+    if (mismatch !== -1 && !evicted) {
+      await evictDataCache(device, transferSize)
+      evicted = true
+      mismatch = await firstMismatch()
+    }
+    if (mismatch !== -1) {
+      throw new VerifyError(
+        `Verification failed at ${hex(address + offset + mismatch)}: the calculator did not store the expected data.`,
+      )
     }
     done += run.end - run.start
     onProgress(done, total)
   }
+}
+
+// The NumWorks DFU answers reads with a memcpy through the Cortex-M7 data cache,
+// and the Alpha/Upsilon bootloaders don't invalidate it after writing the external
+// flash: lines read before the write (the slot headers their menu shows) come back
+// with their old content. Reading 64 KB of SRAM (8× the 8 KB cache) evicts them.
+const EVICT_ADDRESS = 0x20010000 // SRAM1, cached (0x20000000–0x2000FFFF is the uncached DTCM)
+const EVICT_LENGTH = 0x10000
+
+async function evictDataCache(device, transferSize) {
+  await readBytes(device, transferSize, EVICT_ADDRESS, EVICT_LENGTH)
 }
 
 // ---------------------------------------------------------------------------

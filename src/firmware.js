@@ -344,23 +344,26 @@ export function withUsername(image, username) {
 const BINARIES_URL = 'https://alphanumworks.github.io/Alpha-Binaries/'
 
 /**
- * Expected shape of manifest.json (paths are relative to BINARIES_URL):
+ * Each channel ("release" | "dev") has its own <channel>/manifest.json, written
+ * by the Alpha CI. Paths are relative to the manifest:
  * {
- *   "version": "1.0.0",
- *   "n0110": { "bootloader": "n0110/bootloader.bin",
- *              "slotA": "n0110/epsilon.onboarding.A.bin",
- *              "slotB": "n0110/epsilon.onboarding.B.bin" },
+ *   "version": "1543f81",
+ *   "n0110": { "bootloader": "n0110/bootloader/bootloader.bin",
+ *              "slotA": "n0110/slots/epsilon.onboarding.A.bin",
+ *              "slotB": "n0110/slots/epsilon.onboarding.B.bin" },
  *   "n0115": { …same keys as "n0110"… },
- *   "n0100": { "internal": "n0100/epsilon.onboarding.en.internal.bin" }
+ *   "n0100": { "internal": "n0100/firmware/epsilon.onboarding.en.internal.bin" }
  * }
  * Every file may have a sibling "<file>.sha256" that is checked if present.
  * Each model is optional: the installer only offers the ones listed.
+ * @returns the manifest, with `base` set to its URL, or null
  */
-export async function loadManifest() {
+export async function loadManifest(channel) {
+  const url = `${BINARIES_URL}${channel}/manifest.json`
   try {
-    const response = await fetch(`${BINARIES_URL}manifest.json`, { cache: 'no-cache' })
+    const response = await fetch(url, { cache: 'no-cache' })
     if (!response.ok) return null
-    return await response.json()
+    return { ...(await response.json()), base: url }
   } catch {
     return null
   }
@@ -377,7 +380,7 @@ export async function downloadOfficial(manifest, model, roles) {
   const images = []
   for (const role of roles.filter((role) => files[role])) {
     const path = files[role]
-    const url = new URL(path, BINARIES_URL).href
+    const url = new URL(path, manifest.base).href
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Download failed: ${url} (${response.status})`)
     const data = await response.arrayBuffer()

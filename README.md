@@ -79,23 +79,21 @@ With a `link`, the version number links to it (for example the GitHub release).
 Official builds live in the
 [Alpha-Binaries](https://github.com/AlphaNumworks/Alpha-Binaries) repository,
 served by its GitHub Pages site (`https://alphanumworks.github.io/Alpha-Binaries/`,
-the same origin as this site). It holds the latest build only, with a
-`manifest.json` at its root (paths are relative to it):
+the same origin as this site). The Alpha CI pushes there the latest build of
+each channel: `release/` (branch `alpha-master`) and `dev/` (branch `alpha-dev`).
+The installer lets the user pick one. Each channel has a `manifest.json`, written
+by the CI (paths are relative to it):
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1543f81",
   "n0110": {
-    "bootloader": "n0110/bootloader.bin",
-    "slotA": "n0110/epsilon.onboarding.A.bin",
-    "slotB": "n0110/epsilon.onboarding.B.bin"
+    "bootloader": "n0110/bootloader/bootloader.bin",
+    "slotA": "n0110/slots/epsilon.onboarding.A.bin",
+    "slotB": "n0110/slots/epsilon.onboarding.B.bin"
   },
-  "n0115": {
-    "bootloader": "n0115/bootloader.bin",
-    "slotA": "n0115/epsilon.onboarding.A.bin",
-    "slotB": "n0115/epsilon.onboarding.B.bin"
-  },
-  "n0100": { "internal": "n0100/epsilon.onboarding.en.internal.bin" }
+  "n0115": { "…": "same keys as n0110" },
+  "n0100": { "internal": "n0100/firmware/epsilon.onboarding.en.internal.bin" }
 }
 ```
 

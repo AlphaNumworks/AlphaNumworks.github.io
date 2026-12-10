@@ -61,6 +61,7 @@ const state = {
   osLabel: '',
   busy: false,
   rebooting: null, // { section, message } of an install ending with a reboot
+  channel: 'release', // official builds: "release" (alpha-master) or "dev" (alpha-dev)
   manifest: null,
   images: [],
 }
@@ -70,7 +71,7 @@ const state = {
 
 async function init() {
   bindUi()
-  state.manifest = await loadManifest()
+  loadChannel(state.channel)
 
   if (!('usb' in navigator)) {
     $('unsupported').hidden = false
@@ -91,6 +92,7 @@ function bindUi() {
   $('btn-connect').addEventListener('click', () => connect(calculator))
   $('btn-recovery').addEventListener('click', () => connect(recovery))
   $('btn-change-model').addEventListener('click', () => chooseModel(null))
+  $('channel').addEventListener('change', (event) => loadChannel(event.target.value))
   $('username').maxLength = USERNAME_LENGTH
   $('username').addEventListener('input', (event) => {
     state.username = event.target.value
@@ -114,6 +116,17 @@ function bindUi() {
     dropzone.classList.remove('active')
     addFiles([...event.dataTransfer.files])
   })
+}
+
+/** Load the manifest of an official build channel ("release" | "dev"). */
+async function loadChannel(channel) {
+  state.channel = channel
+  state.manifest = null
+  render()
+  const manifest = await loadManifest(channel)
+  if (state.channel !== channel) return // switched again meanwhile
+  state.manifest = manifest
+  render()
 }
 
 // ---------------------------------------------------------------------------
@@ -515,6 +528,8 @@ function renderDevice() {
   // The name goes in Alpha itself, not in the bootloader.
   $('username-field').hidden = !state.connected || !state.model || bootloaderOnly() || state.model === '0120'
   $('username').disabled = state.busy
+  $('channel-field').hidden = !state.connected || !state.model || state.model === '0120'
+  $('channel').disabled = state.busy
 
   if (!state.connected) {
     title.textContent = 'Connect your calculator to install Alpha.'
@@ -672,12 +687,11 @@ function installHint(section, targets, has) {
   if (!targets.some(({ role }) => has(role))) {
     if (section === 'custom') return `Add a file for ${targets.map(({ role }) => ROLES[role].label).join(' or ')}.`
     const model = MODEL_NAMES[state.model]
-    return state.manifest && model
-      ? `No official Alpha build for the ${model} is published yet: use “Custom” below to install your own files.`
-      : 'No official Alpha build is published yet: use “Custom” below to install your own files.'
+    return `No ${state.channel} build of Alpha${state.manifest && model ? ` for the ${model}` : ''} is published yet: ` +
+      'use “Custom” below to install your own files.'
   }
   if (section === 'auto' && state.manifest?.version) {
-    return `Alpha ${state.manifest.version}. ${slotHint(has)}`
+    return `Alpha ${state.channel} ${state.manifest.version}. ${slotHint(has)}`
   }
   return slotHint(has)
 }

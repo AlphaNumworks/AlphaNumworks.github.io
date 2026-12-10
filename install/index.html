@@ -55,6 +55,14 @@
           <input type="text" id="username" autocomplete="off" spellcheck="false" />
         </label>
 
+        <label class="field" id="channel-field" hidden>
+          <span>Build</span>
+          <select id="channel">
+            <option value="release">Release</option>
+            <option value="dev">Dev (latest changes, may be unstable)</option>
+          </select>
+        </label>
+
         <button class="btn btn-outline btn-block" id="btn-connect" type="button">Connect</button>
         <p class="panel-info" id="recovery-link">
           Calculator won't start, or no bootloader?
