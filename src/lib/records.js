@@ -71,6 +71,64 @@ export function recordOf(name, bytes) {
 }
 
 // ---------------------------------------------------------------------------
+// Alpha's lock table (Ion::LockTable): one entry per file, the CRC of its name
+// then a byte of flags. Exam mode hides the locked files and erases the others.
+
+export const LOCK_TABLE = 'lockv.cfg'
+const LOCK_ENTRY_SIZE = 5
+const LOCKED = 1 // the other flags are reserved
+
+/** Flags of each entry, by name CRC. */
+function lockFlags(records) {
+  const data = records.find((record) => record.name === LOCK_TABLE)?.data ?? new Uint8Array()
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const flags = new Map()
+  for (let at = 0; at + LOCK_ENTRY_SIZE <= data.length; at += LOCK_ENTRY_SIZE) {
+    const crc = view.getUint32(at, true)
+    // The calculator reads the first entry of a name.
+    if (!flags.has(crc)) flags.set(crc, data[at + 4])
+  }
+  return flags
+}
+
+/** Names of the locked files. */
+export function lockedNames(records) {
+  const flags = lockFlags(records)
+  return new Set(records.map((record) => record.name).filter((name) => flags.get(nameCrc(name)) & LOCKED))
+}
+
+/** `records` with a lock table locking only `names`. Entries of deleted files are dropped. */
+export function withLocks(records, names) {
+  const flags = lockFlags(records)
+  const files = records.filter((record) => record.name !== LOCK_TABLE)
+  const entries = []
+  for (const { name } of files) {
+    const crc = nameCrc(name)
+    const value = (flags.get(crc) & ~LOCKED) | (names.has(name) ? LOCKED : 0)
+    if (value) entries.push(u32(crc), new Uint8Array([value]))
+  }
+  return entries.length ? [...files, { name: LOCK_TABLE, data: concat(entries) }] : files
+}
+
+/** Ion::Storage::Record's name CRC: the CRC of the CRCs of the base name and the extension. */
+function nameCrc(name) {
+  const dot = name.indexOf('.')
+  const crcs = [name.slice(0, dot), name.slice(dot + 1)].map((part) => u32(stm32Crc(utf8.encode(part))))
+  return stm32Crc(concat(crcs))
+}
+
+/** CRC of the STM32 unit: most significant bit first, on little-endian words, then on the bytes left. */
+function stm32Crc(bytes) {
+  const wordsEnd = bytes.length & ~3
+  let crc = 0xffffffff
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i < wordsEnd ? i ^ 3 : i] << 24
+    for (let k = 0; k < 8; k++) crc = crc < 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1
+  }
+  return crc >>> 0
+}
+
+// ---------------------------------------------------------------------------
 // Zip, stored without compression: scripts are tiny.
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {

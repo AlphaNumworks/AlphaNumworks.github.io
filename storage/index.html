@@ -49,20 +49,30 @@
         <div id="browser" hidden>
           <table class="files">
             <thead>
-              <tr><th>File</th><th>Size</th><th><span class="sr-only">Actions</span></th></tr>
+              <tr><th>File</th><th>Size</th><th class="file-actions"><span class="sr-only" id="actions-title">Actions</span></th></tr>
             </thead>
             <tbody id="files-body"></tbody>
           </table>
 
-          <label class="dropzone" id="dropzone">
-            <input type="file" id="file-input" multiple />
-            <span><strong>Choose files</strong> or drop them here</span>
-            <small>Sent to the calculator right away. A file with the same name is replaced.</small>
-          </label>
+          <div id="file-tools">
+            <label class="dropzone" id="dropzone">
+              <input type="file" id="file-input" multiple />
+              <span><strong>Choose files</strong> or drop them here</span>
+              <small>Sent to the calculator right away. A file with the same name is replaced.</small>
+            </label>
 
-          <div class="button-grid">
-            <button class="btn btn-outline" id="btn-zip" type="button">Download all (.zip)</button>
-            <button class="btn btn-outline" id="btn-refresh" type="button">Refresh</button>
+            <div class="button-grid">
+              <button class="btn btn-outline" id="btn-zip" type="button">Download all (.zip)</button>
+              <button class="btn btn-outline" id="btn-refresh" type="button">Refresh</button>
+            </div>
+            <div class="button-grid">
+              <button class="btn btn-outline" id="btn-locks" type="button">Edit exam mode locks</button>
+            </div>
+          </div>
+
+          <div id="lock-tools" class="button-grid" hidden>
+            <button class="btn btn-primary" id="btn-locks-save" type="button">Save</button>
+            <button class="btn btn-outline" id="btn-locks-cancel" type="button">Cancel</button>
           </div>
         </div>
 

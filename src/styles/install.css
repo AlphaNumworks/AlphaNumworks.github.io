@@ -415,7 +415,8 @@ kbd {
 
 /* ---------- Storage page ---------- */
 
-.file-actions {
+.file-actions,
+.files th.file-actions {
   white-space: nowrap;
   text-align: right;
 }
@@ -434,7 +435,8 @@ kbd {
   margin-top: 16px;
 }
 
-/* .btn sets display, which would override [hidden]. */
-.btn[hidden] {
+/* .btn and .button-grid set display, which would override [hidden]. */
+.btn[hidden],
+.button-grid[hidden] {
   display: none;
 }

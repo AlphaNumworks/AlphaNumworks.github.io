@@ -31,7 +31,7 @@ mode"). It accepts Alpha, Upsilon and Omega files (`epsilon.onboarding.A.bin`,
 - `src/lib/` — modules shared by the pages
   - `firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files, writes the username
   - `dfu.js` — fast DFU writes with a read-back check, and dumps
-  - `records.js` — reads and writes the calculator's storage records, makes `.zip` files
+  - `records.js` — reads and writes the calculator's storage records and Alpha's exam mode lock table, makes `.zip` files
   - `ui.js` — DOM helpers
 - `src/styles/` — `style.css` (every page), `install.css` (installer and storage), `releases.css`
 - `vite-plugins/` — generate the feature table and the release notes from `content/`

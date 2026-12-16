@@ -1,6 +1,6 @@
 import Numworks from 'upsilon.js'
 import { speedUpPolling } from '../lib/dfu.js'
-import { encodeStorage, fileOf, parseStorage, recordOf, usedSpace, zip } from '../lib/records.js'
+import { encodeStorage, fileOf, LOCK_TABLE, lockedNames, parseStorage, recordOf, usedSpace, withLocks, zip } from '../lib/records.js'
 import { $, formatSize, saveFile, setStatus, showError } from '../lib/ui.js'
 
 const calculator = new Numworks()
@@ -10,12 +10,16 @@ const state = {
   busy: false,
   storage: null, // { address, size } from the platform info
   records: null, // what the calculator holds, once read
+  locks: null, // names ticked while editing the exam mode locks
 }
 
 function init() {
   $('btn-connect').addEventListener('click', connect)
   $('btn-refresh').addEventListener('click', () => run('Reading the calculator…', read))
   $('btn-zip').addEventListener('click', downloadAll)
+  $('btn-locks').addEventListener('click', () => editLocks(lockedNames(state.records)))
+  $('btn-locks-cancel').addEventListener('click', () => editLocks(null))
+  $('btn-locks-save').addEventListener('click', saveLocks)
 
   const input = $('file-input')
   input.addEventListener('change', () => {
@@ -77,7 +81,7 @@ async function onConnected() {
 }
 
 function onDisconnected() {
-  Object.assign(state, { connected: false, busy: false, storage: null, records: null })
+  Object.assign(state, { connected: false, busy: false, storage: null, records: null, locks: null })
   setStatus(null, '', 'status')
   calculator.autoConnect(onConnected)
   render()
@@ -141,6 +145,24 @@ async function remove(record) {
   })
 }
 
+/** Enter the lock editing mode with `locks` ticked, or leave it with null. */
+function editLocks(locks) {
+  state.locks = locks
+  setStatus(null, '', 'status')
+  render()
+  // The button just used is now hidden: keep the keyboard focus on the page.
+  ;(locks ? $('files-body').querySelector('input') : $('btn-locks')).focus()
+}
+
+async function saveLocks() {
+  await run('Saving the locks…', async () => {
+    await write(withLocks(state.records, state.locks))
+    state.locks = null
+    setStatus('success', 'Exam mode locks saved.', 'status')
+  })
+  if (!state.locks) $('btn-locks').focus()
+}
+
 function downloadAll() {
   const files = state.records.map((record) => ({ name: record.name, data: fileOf(record) }))
   saveFile(new Blob([zip(files)]), 'calculator.zip')
@@ -150,26 +172,37 @@ function downloadAll() {
 // Rendering
 
 function render() {
-  const { connected, busy, records, storage } = state
+  const { connected, busy, records, storage, locks } = state
+  const files = records?.filter((record) => record.name !== LOCK_TABLE) ?? []
   $('btn-connect').hidden = connected
   $('browser').hidden = !records
   $('btn-refresh').disabled = $('btn-zip').disabled = busy
-  $('btn-zip').disabled ||= !records?.length
+  $('btn-zip').disabled ||= !files.length
+  $('btn-locks').disabled = busy || !files.length
+  $('btn-locks-save').disabled = $('btn-locks-cancel').disabled = busy
+  $('file-tools').hidden = !!locks
+  $('lock-tools').hidden = !locks
+  $('actions-title').textContent = locks ? 'Keep' : 'Actions'
+  $('actions-title').className = locks ? '' : 'sr-only'
   $('file-input').disabled = busy
   $('dropzone').classList.toggle('disabled', busy)
 
   $('panel-title').textContent = !connected
     ? 'Connect your calculator to see its files.'
-    : records
-      ? `${records.length} file${records.length === 1 ? '' : 's'} on your calculator.`
-      : 'Calculator connected.'
+    : locks
+      ? 'Choose the files to keep in exam mode.'
+      : records
+        ? `${files.length} file${files.length === 1 ? '' : 's'} on your calculator.`
+        : 'Calculator connected.'
   $('device-text').textContent = !connected
     ? 'No calculator connected.'
-    : records
-      ? `${formatSize(usedSpace(records))} used of ${formatSize(storage.size)}.`
-      : ''
+    : locks
+      ? 'Kept files are hidden during exam mode and come back when it ends. The others are erased when it starts. This only works on Alpha.'
+      : records
+        ? `${formatSize(usedSpace(records))} used of ${formatSize(storage.size)}.`
+        : ''
 
-  $('files-body').replaceChildren(...(records ?? []).map((record) => renderRow(record, busy)))
+  $('files-body').replaceChildren(...files.map((record) => renderRow(record, busy)))
 }
 
 function renderRow(record, busy) {
@@ -181,13 +214,26 @@ function renderRow(record, busy) {
 
   const actions = document.createElement('td')
   actions.className = 'file-actions'
+  row.append(name, size, actions)
+  if (state.locks) {
+    actions.append(lockBox(record.name, busy))
+    return row
+  }
   const download = button('download', '↓', `Download ${record.name}`, () => saveFile(new Blob([fileOf(record)]), record.name))
   const del = button('remove', '×', `Delete ${record.name}`, () => remove(record))
   del.disabled = busy
   actions.append(download, del)
-
-  row.append(name, size, actions)
   return row
+}
+
+function lockBox(name, busy) {
+  const box = document.createElement('input')
+  box.type = 'checkbox'
+  box.checked = state.locks.has(name)
+  box.disabled = busy
+  box.setAttribute('aria-label', `Keep ${name} in exam mode`)
+  box.addEventListener('change', () => (box.checked ? state.locks.add(name) : state.locks.delete(name)))
+  return box
 }
 
 function button(className, text, label, onClick) {
