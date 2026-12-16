@@ -1,3 +1,6 @@
+/* Imported here rather than linked: the build doesn't keep the order of several <link>s. */
+@import './style.css';
+
 /* Releases page */
 
 main.releases {
