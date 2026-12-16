@@ -26,8 +26,16 @@ mode"). It accepts Alpha, Upsilon and Omega files (`epsilon.onboarding.A.bin`,
 - `index.html` — home page
 - `releases/index.html` — release notes (from `content/releases/`)
 - `install/index.html` — web installer (WebDFU, via [upsilon.js](https://github.com/UpsilonNumworks/upsilon.js))
-- `src/firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files, writes the username
-- `src/dfu.js` — fast DFU writes with a read-back check, and dumps
+- `storage/index.html` — calculator storage page
+- `src/pages/` — one script per page
+- `src/lib/` — modules shared by the pages
+  - `firmware.js` — reads `.bin`, `.dfu` and binpack `.tgz` files, writes the username
+  - `dfu.js` — fast DFU writes with a read-back check, and dumps
+  - `records.js` — reads and writes the calculator's storage records, makes `.zip` files
+  - `ui.js` — DOM helpers
+- `src/styles/` — `style.css` (every page), `install.css` (installer and storage), `releases.css`
+- `vite-plugins/` — generate the feature table and the release notes from `content/`
+- `test/` — unit tests of `src/lib/`
 
 ## Editing the features
 

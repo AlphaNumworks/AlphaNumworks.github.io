@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner, no dependency).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { flash, VerifyError } from '../src/dfu.js'
+import { flash, VerifyError } from '../src/lib/dfu.js'
 
 /**
  * A DFU device whose flash is written correctly, but whose reads of `stale`

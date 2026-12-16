@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { crc32, encodeStorage, fileOf, parseStorage, recordOf, usedSpace, zip } from '../src/records.js'
+import { crc32, encodeStorage, fileOf, parseStorage, recordOf, usedSpace, zip } from '../src/lib/records.js'
 
 const bytes = (string) => new TextEncoder().encode(string)
 

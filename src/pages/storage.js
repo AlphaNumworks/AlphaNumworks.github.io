@@ -1,7 +1,7 @@
 import Numworks from 'upsilon.js'
-import { speedUpPolling } from './dfu.js'
-import { encodeStorage, fileOf, parseStorage, recordOf, usedSpace, zip } from './records.js'
-import { $, formatSize, saveFile, setStatus, showError } from './ui.js'
+import { speedUpPolling } from '../lib/dfu.js'
+import { encodeStorage, fileOf, parseStorage, recordOf, usedSpace, zip } from '../lib/records.js'
+import { $, formatSize, saveFile, setStatus, showError } from '../lib/ui.js'
 
 const calculator = new Numworks()
 

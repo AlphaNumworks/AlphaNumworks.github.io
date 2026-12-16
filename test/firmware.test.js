@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner, no dependency).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { detectModel, withUsername } from '../src/firmware.js'
+import { detectModel, withUsername } from '../src/lib/firmware.js'
 
 const OMEGA_MAGIC = 0xefbeadde
 

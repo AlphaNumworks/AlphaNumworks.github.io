@@ -1,5 +1,5 @@
 import Numworks from 'upsilon.js'
-import { flash, isWritableRange, readRegion, speedUpPolling } from './dfu.js'
+import { flash, isWritableRange, readRegion, speedUpPolling } from '../lib/dfu.js'
 import {
   ROLES,
   addressOf,
@@ -9,9 +9,9 @@ import {
   USERNAME_LENGTH,
   validateImage,
   withUsername,
-} from './firmware.js'
+} from '../lib/firmware.js'
 
-import { $, formatSize, messageOf, saveFile, setStatus, showError } from './ui.js'
+import { $, formatSize, messageOf, saveFile, setStatus, showError } from '../lib/ui.js'
 
 const INTERNAL_FLASH = 0x08000000
 const MODEL_NAMES = { '0100': 'N0100', '0110': 'N0110', '0115': 'N0115', '0120': 'N0120' }

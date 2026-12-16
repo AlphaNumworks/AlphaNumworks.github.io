@@ -99,7 +99,7 @@ code {
 }
 
 /* Home page: the header stays hidden over the full-screen hero and slides in
-   once the visitor scrolls down (see src/home.js). */
+   once the visitor scrolls down (see src/pages/home.js). */
 .site-header--autohide {
   position: fixed;
   inset: 0 0 auto;
