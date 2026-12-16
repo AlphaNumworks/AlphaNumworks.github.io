@@ -352,8 +352,11 @@ const BINARIES_URL = 'https://alphanumworks.github.io/Alpha-Binaries/'
  *              "slotA": "n0110/slots/epsilon.onboarding.A.bin",
  *              "slotB": "n0110/slots/epsilon.onboarding.B.bin" },
  *   "n0115": { …same keys as "n0110"… },
- *   "n0100": { "internal": "n0100/firmware/epsilon.onboarding.en.internal.bin" }
+ *   "n0100": { "internal": "n0100/firmware/epsilon.onboarding.en.internal.bin",
+ *              "languages": { "en": "…", "fr": "…" } },
+ *   "themes": { "omega_dark": { "n0110": { …same keys as "n0110"… } } }
  * }
+ * "languages" and "themes" are optional. The default theme is the top level one.
  * Every file may have a sibling "<file>.sha256" that is checked if present.
  * Each model is optional: the installer only offers the ones listed.
  * @returns the manifest, with `base` set to its URL, or null
@@ -369,12 +372,31 @@ export async function loadManifest(channel) {
   }
 }
 
+/** Themes of the manifest built for a model, besides the default one. */
+export const themesOf = (manifest, model) =>
+  Object.keys(manifest?.themes ?? {}).filter((theme) => manifest.themes[theme][model])
+
+/** Languages of the manifest for a model (only the N0100 has one build per language). */
+export const languagesOf = (manifest, model) => Object.keys(manifest?.[model]?.languages ?? {})
+
+/**
+ * Files of a model, by role, for the chosen build. A theme or language the
+ * manifest doesn't have gives the default build.
+ * @param {{ theme?: string, language?: string }} choice
+ */
+export function officialFiles(manifest, model, { theme, language } = {}) {
+  const files = manifest?.themes?.[theme]?.[model] ?? manifest?.[model]
+  const internal = files?.languages?.[language]
+  return internal ? { ...files, internal } : files
+}
+
 /**
  * Download the official images of a model ("n0100" | "n0110" | "n0115").
  * @param {string[]} roles  Only these files (those the manifest lists)
+ * @param {{ theme?: string, language?: string }} choice  See officialFiles()
  */
-export async function downloadOfficial(manifest, model, roles) {
-  const files = manifest?.[model]
+export async function downloadOfficial(manifest, model, roles, choice) {
+  const files = officialFiles(manifest, model, choice)
   if (!files) throw new Error(`No official build for ${model.toUpperCase()}`)
 
   const images = []

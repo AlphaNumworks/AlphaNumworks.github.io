@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in test runner, no dependency).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { detectModel, withUsername } from '../src/lib/firmware.js'
+import { detectModel, languagesOf, officialFiles, themesOf, withUsername } from '../src/lib/firmware.js'
 
 const OMEGA_MAGIC = 0xefbeadde
 
@@ -44,4 +44,23 @@ test('detectModel reads the model from file and archive names', () => {
   assert.equal(detectModel('binpack-n0115-bootloader-1a2b3c4.tgz', empty), '0115')
   assert.equal(detectModel('n0110/bootloader.bin', empty), '0110')
   assert.equal(detectModel('bootloader.bin', empty), null)
+})
+
+test('officialFiles picks the chosen theme or language, and falls back to the default build', () => {
+  const manifest = {
+    n0100: { internal: 'en.bin', languages: { en: 'en.bin', fr: 'fr.bin' } },
+    n0110: { bootloader: 'boot.bin', slotA: 'A.bin' },
+    themes: { dark: { n0110: { bootloader: 'boot.bin', slotA: 'dark/A.bin' } } },
+  }
+  assert.deepEqual(themesOf(manifest, 'n0110'), ['dark'])
+  assert.deepEqual(themesOf(manifest, 'n0115'), [])
+  assert.deepEqual(languagesOf(manifest, 'n0100'), ['en', 'fr'])
+  assert.equal(officialFiles(manifest, 'n0110', { theme: 'dark' }).slotA, 'dark/A.bin')
+  assert.equal(officialFiles(manifest, 'n0110', { theme: '' }).slotA, 'A.bin')
+  assert.equal(officialFiles(manifest, 'n0110', { theme: 'gone' }).slotA, 'A.bin')
+  assert.equal(officialFiles(manifest, 'n0100', { language: 'fr' }).internal, 'fr.bin')
+  assert.equal(officialFiles(manifest, 'n0100', { language: 'xx' }).internal, 'en.bin')
+  // The dev channel has neither, and a channel may not be published at all.
+  assert.deepEqual(themesOf({ n0110: {} }, 'n0110'), [])
+  assert.equal(officialFiles(null, 'n0110', {}), undefined)
 })

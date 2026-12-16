@@ -4,8 +4,11 @@ import {
   ROLES,
   addressOf,
   downloadOfficial,
+  languagesOf,
   loadManifest,
+  officialFiles,
   readFirmwareFile,
+  themesOf,
   USERNAME_LENGTH,
   validateImage,
   withUsername,
@@ -63,6 +66,8 @@ const state = {
   rebooting: null, // { section, message } of an install ending with a reboot
   channel: 'release', // official builds: "release" (alpha-master) or "dev" (alpha-dev)
   manifest: null,
+  language: 'en', // of the official N0100 build
+  theme: '', // of the official N0110/N0115 build, '' for the default one
   images: [],
 }
 
@@ -93,6 +98,12 @@ function bindUi() {
   $('btn-recovery').addEventListener('click', () => connect(recovery))
   $('btn-change-model').addEventListener('click', () => chooseModel(null))
   $('channel').addEventListener('change', (event) => loadChannel(event.target.value))
+  for (const choice of ['language', 'theme']) {
+    $(choice).addEventListener('change', (event) => {
+      state[choice] = event.target.value
+      render()
+    })
+  }
   $('username').maxLength = USERNAME_LENGTH
   $('username').addEventListener('input', (event) => {
     state.username = event.target.value
@@ -297,6 +308,8 @@ const bootloaderOnly = () =>
 
 // Unknown models with external flash are handled like an N0110 elsewhere.
 const officialModel = () => OFFICIAL_KEYS[state.model] ?? 'n0110'
+// The N0100 has a build per language, the other models a build per theme.
+const officialChoice = () => (state.model === '0100' ? { language: state.language } : { theme: state.theme })
 
 /**
  * Refuse an image known to be built for another model (N0110 FCC ID in a slot,
@@ -381,7 +394,8 @@ async function install(target, section) {
       setStatus('info', 'Downloading Alpha…', status)
       // The bootloader comes with a slot only when the calculator exposes both.
       const withBootloader = (target === 'slotA' || target === 'slotB') && state.internalAvailable
-      images = await downloadOfficial(state.manifest, officialModel(), withBootloader ? [target, 'bootloader'] : [target])
+      const roles = withBootloader ? [target, 'bootloader'] : [target]
+      images = await downloadOfficial(state.manifest, officialModel(), roles, officialChoice())
     }
 
     const { writes, warnings } = buildPlan(images, target)
@@ -530,6 +544,7 @@ function renderDevice() {
   $('username').disabled = state.busy
   $('channel-field').hidden = !state.connected || !state.model || state.model === '0120'
   $('channel').disabled = state.busy
+  renderBuildChoices()
 
   if (!state.connected) {
     title.textContent = 'Connect your calculator to install Alpha.'
@@ -554,6 +569,28 @@ function renderDevice() {
   info.textContent = parts.join(' | ')
   button.textContent = 'Connected'
   button.disabled = true
+}
+
+/** Language (N0100) and theme (N0110, N0115) lists, filled with what the channel has. */
+function renderBuildChoices() {
+  const languages = state.model === '0100' ? languagesOf(state.manifest, 'n0100') : []
+  const themed = state.model && state.model !== '0100' && state.model !== '0120' && !bootloaderOnly()
+  const themes = themed ? themesOf(state.manifest, officialModel()) : []
+  const languageNames = new Intl.DisplayNames('en', { type: 'language' })
+  const themeName = (theme) => theme[0].toUpperCase() + theme.slice(1).replaceAll('_', ' ')
+
+  fillChoice('language', 'en', languages.map((code) => [code, languageNames.of(code)]))
+  fillChoice('theme', '', themes.length ? [['', 'Default'], ...themes.map((theme) => [theme, themeName(theme)])] : [])
+}
+
+/** @param {[string, string][]} options  [value, label] pairs; hidden when there is nothing to choose */
+function fillChoice(id, fallback, options) {
+  const select = $(id)
+  $(`${id}-field`).hidden = options.length < 2
+  select.disabled = state.busy
+  select.replaceChildren(...options.map(([value, label]) => new Option(label, value)))
+  // Like officialFiles(): a choice missing from this channel means the default build.
+  select.value = options.some(([value]) => value === state[id]) ? state[id] : fallback
 }
 
 /** Buttons to pick the model, shown when the calculator doesn't tell. */
@@ -663,7 +700,7 @@ function renderInstall(section) {
   }
 
   const targets = targetsForModel()
-  const official = state.manifest?.[officialModel()]
+  const official = officialFiles(state.manifest, officialModel(), officialChoice())
   const has = (role) =>
     section === 'auto' ? Boolean(official?.[role]) : state.images.some((image) => image.role === role)
   const reachable = (role) => role === 'internal' || role === 'bootloader' || state.slots[role]

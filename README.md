@@ -101,9 +101,19 @@ by the CI (paths are relative to it):
     "slotB": "n0110/slots/epsilon.onboarding.B.bin"
   },
   "n0115": { "…": "same keys as n0110" },
-  "n0100": { "internal": "n0100/firmware/epsilon.onboarding.en.internal.bin" }
+  "n0100": {
+    "internal": "n0100/firmware/epsilon.onboarding.en.internal.bin",
+    "languages": { "en": "n0100/firmware/epsilon.onboarding.en.internal.bin", "fr": "…" }
+  },
+  "themes": {
+    "omega_dark": { "n0110": { "…": "same keys as the top level n0110" }, "n0115": { "…": "…" } }
+  }
 }
 ```
+
+`languages` and `themes` are optional. The installer lists what it finds there: a
+language on the N0100, a theme on the N0110 and N0115 (the top level files are the
+default theme). Nothing to change in this repository when a build is added.
 
 Each file can have a `<file>.sha256` next to it; it is checked when present.
 Each model is optional: a model missing from the manifest gets no official build.
