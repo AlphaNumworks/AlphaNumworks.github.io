@@ -6,7 +6,7 @@
 //   ---
 //   version: 0.3.0
 //   date: 2026-11-20
-//   title: Sprites preview      # optional
+//   title: Ixia                 # optional, shown as a badge by the version
 //   link: https://github.com/AlphaNumworks/Alpha/releases/tag/0.3.0   # optional
 //   ---
 //
@@ -62,7 +62,7 @@ const formatDate = (date) =>
 
 function renderRelease(release) {
   const id = release.version
-  const title = release.title ? ` · ${escapeHtml(release.title)}` : ''
+  const title = release.title ? `<span class="release-title">${escapeHtml(release.title)}</span>` : ''
   // With a link (e.g. the GitHub release), the version points to it;
   // otherwise it links to its own anchor on this page.
   const name = `Alpha ${escapeHtml(release.version)}`
@@ -71,8 +71,8 @@ function renderRelease(release) {
     : `<a href="#${id}">${name}</a>`
   return `
         <article class="release" id="${id}">
-          <h2>${heading}</h2>
-          <p class="release-meta"><time datetime="${release.date}">${formatDate(release.date)}</time>${title}</p>
+          <h2>${heading}${title}</h2>
+          <p class="release-meta"><time datetime="${release.date}">${formatDate(release.date)}</time></p>
           <div class="release-notes prose">${renderLabels(marked.parse(release.body))}</div>
         </article>`
 }
