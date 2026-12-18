@@ -61,7 +61,7 @@ const formatDate = (date) =>
   })
 
 function renderRelease(release) {
-  const id = `v${release.version}`
+  const id = release.version
   const title = release.title ? ` · ${escapeHtml(release.title)}` : ''
   // With a link (e.g. the GitHub release), the version points to it;
   // otherwise it links to its own anchor on this page.

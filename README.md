@@ -63,7 +63,7 @@ clear message if a file has a missing field, an unknown status or a bad handle.
 
 The releases page (`/releases/`) is generated from `content/releases/*.md`,
 one file per release, shown newest first (by date, then version). Each release
-has its own link (`/releases/#v0.3.0`).
+has its own link (`/releases/#0.3.0`).
 
 ```md
 ---
