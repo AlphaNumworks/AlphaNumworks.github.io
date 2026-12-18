@@ -4,16 +4,27 @@
 // items starting with [ADD], [CHG] or [FIX] get a colored label:
 //
 //   ---
-//   version: 0.3.0
+//   version: 1.0.0
 //   date: 2026-11-20
-//   title: Ixia                 # optional, shown as a badge by the version
-//   link: https://github.com/AlphaNumworks/Alpha/releases/tag/0.3.0   # optional
+//   link: https://github.com/AlphaNumworks/Alpha/releases/tag/v1.0.0   (optional)
 //   ---
 //
 //   - [ADD] Something new.
 //   - [CHG] Something that works differently.
 //   - [FIX] Something that was broken.
+//
+// Releases are grouped by major version (1.x.x, 2.x.x…), each group under a
+// banner. A series is named by a file in content/releases/series/:
+//
+//   ---
+//   major: 1
+//   name: Ixia
+//   colors: #1fa392, #0e6f68   (optional: the banner's gradient, from left to right)
+//   ---
+//
+// A major version without such a file gets a plain "Alpha 1.x" banner.
 
+import { join } from 'node:path'
 import { contentPlugin, escapeHtml, listContentFiles, marked, readContentFile } from './markdown.js'
 
 function parseRelease(path) {
@@ -29,6 +40,32 @@ function parseRelease(path) {
   }
   return { ...meta, body }
 }
+
+// Jade, like Ixia viridiflora, dark enough for the white text.
+const DEFAULT_COLORS = ['#1fa392', '#0e6f68']
+
+function parseSeries(path) {
+  const { meta } = readContentFile(path, ['major', 'name'])
+  if (!/^\d+$/.test(meta.major)) throw new Error(`${path}: "${meta.major}" is not a major version like 1`)
+  const colors = meta.colors ? meta.colors.split(',').map((color) => color.trim()) : DEFAULT_COLORS
+  if (colors.length !== 2 || !colors.every((color) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color))) {
+    throw new Error(`${path}: "${meta.colors}" is not two colors like #1fa392, #0e6f68`)
+  }
+  return { ...meta, major: Number(meta.major), colors }
+}
+
+/** The series by major version, from content/releases/series/*.md. */
+function readSeries(directory) {
+  const series = new Map()
+  for (const path of listContentFiles(join(directory, 'series'))) {
+    const entry = parseSeries(path)
+    if (series.has(entry.major)) throw new Error(`${path}: series ${entry.major} is already named "${series.get(entry.major).name}"`)
+    series.set(entry.major, entry)
+  }
+  return series
+}
+
+const majorOf = (release) => Number(release.version.split('.')[0])
 
 // Newest first: by date, then by version number.
 function compare(a, b) {
@@ -62,7 +99,6 @@ const formatDate = (date) =>
 
 function renderRelease(release) {
   const id = release.version
-  const title = release.title ? `<span class="release-title">${escapeHtml(release.title)}</span>` : ''
   // With a link (e.g. the GitHub release), the version points to it;
   // otherwise it links to its own anchor on this page.
   const name = `Alpha ${escapeHtml(release.version)}`
@@ -71,16 +107,34 @@ function renderRelease(release) {
     : `<a href="#${id}">${name}</a>`
   return `
         <article class="release" id="${id}">
-          <h2>${heading}${title}</h2>
+          <h3>${heading}</h3>
           <p class="release-meta"><time datetime="${release.date}">${formatDate(release.date)}</time></p>
           <div class="release-notes prose">${renderLabels(marked.parse(release.body))}</div>
         </article>`
+}
+
+// A one-line banner naming the series, then its releases. Its anchor is "#1.x".
+function renderSeries(major, series, releases) {
+  const version = `Alpha ${major}.x`
+  const banner = series
+    ? `<h2 class="series-name">${escapeHtml(series.name)}</h2><span class="series-version">${version}</span>`
+    : `<h2 class="series-name">${version}</h2>`
+  return `
+      <section class="series" id="${major}.x">
+        <header class="series-banner${series ? '' : ' series-plain'}"${
+          series ? ` style="--from: ${series.colors[0]}; --to: ${series.colors[1]}"` : ''
+        }>${banner}</header>${releases.map(renderRelease).join('')}
+      </section>`
 }
 
 export default function releasesPlugin(directory) {
   return contentPlugin('alpha-releases', directory, '<!-- releases -->', () => {
     const releases = listContentFiles(directory).map(parseRelease).sort(compare)
     if (releases.length === 0) return '<p class="release-empty">No release yet</p>'
-    return releases.map(renderRelease).join('')
+    const series = readSeries(directory)
+    const majors = [...new Set(releases.map(majorOf))].sort((a, b) => b - a)
+    return majors
+      .map((major) => renderSeries(major, series.get(major), releases.filter((r) => majorOf(r) === major)))
+      .join('')
   })
 }

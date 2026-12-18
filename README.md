@@ -62,15 +62,15 @@ clear message if a file has a missing field, an unknown status or a bad handle.
 ## Writing release notes
 
 The releases page (`/releases/`) is generated from `content/releases/*.md`,
-one file per release, shown newest first (by date, then version). Each release
-has its own link (`/releases/#0.3.0`).
+one file per release. Releases are grouped by major version (newest first),
+then sorted by date and version. Each release has its own link
+(`/releases/#1.0.0`), and so does each series (`/releases/#1.x`).
 
 ```md
 ---
-version: 0.3.0
-date: 2026-11-23
-title: Sprites preview      # optional
-link: https://github.com/AlphaNumworks/Alpha/releases/tag/0.3.0   # optional
+version: 1.0.0
+date: 2026-12-18
+link: https://github.com/AlphaNumworks/Alpha/releases/tag/v1.0.0
 ---
 
 - [ADD] Something new.
@@ -78,9 +78,24 @@ link: https://github.com/AlphaNumworks/Alpha/releases/tag/0.3.0   # optional
 - [FIX] Something that was broken.
 ```
 
-List items starting with `[ADD]`, `[CHG]` or `[FIX]` get a colored label. The
-rest is Markdown, with the same code highlighting as the features.
-With a `link`, the version number links to it (for example the GitHub release).
+`link` is optional: with it, the version number links to it (for example the
+GitHub release). List items starting with `[ADD]`, `[CHG]` or `[FIX]` get a
+colored label. The rest is Markdown, with the same code highlighting as the
+features. Don't put `# comments` after a value: they would be part of it.
+
+Each major version is shown under a banner. To name a series, add a file to
+`content/releases/series/` (otherwise the banner just says "Alpha 2.x"):
+
+```md
+---
+major: 1
+name: Ixia
+colors: #1fa392, #0e6f68
+---
+```
+
+`colors` is optional: the two colors of the banner's gradient, from left to
+right (jade by default). The text is white: pick colors dark enough for it.
 
 ## Publishing official builds
 
