@@ -20,6 +20,71 @@ main.releases {
   margin: 0 0 12px;
 }
 
+/* A series: all the releases of a major version, under a banner. */
+
+.series {
+  margin-top: 32px;
+  scroll-margin-top: 16px;
+}
+
+.series + .series {
+  margin-top: 56px;
+}
+
+/* One line, larger than the page's title, and wider than the releases. */
+.series-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 -40px;
+  padding: 22px 40px;
+  border-radius: 16px;
+  /* --from and --to: the series' colors (content/releases/series/*.md). */
+  background: linear-gradient(110deg, var(--from), var(--to));
+  box-shadow: 0 12px 30px -18px var(--to);
+}
+
+.series-name {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.series-version {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* A major version without a name: a quiet banner. */
+.series-banner.series-plain {
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.series-plain .series-name {
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  .series-banner {
+    margin: 0 -12px;
+    padding: 18px 20px;
+  }
+
+  .series-name {
+    font-size: 2.4rem;
+  }
+}
+
 .release {
   padding: 32px 0;
   border-bottom: 1px solid var(--border);
@@ -30,7 +95,7 @@ main.releases {
   border-bottom: none;
 }
 
-.release h2 {
+.release h3 {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -39,7 +104,7 @@ main.releases {
   margin: 0 0 4px;
 }
 
-.release h2 a {
+.release h3 a {
   color: var(--text);
 }
 
